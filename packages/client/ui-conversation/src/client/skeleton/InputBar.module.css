@@ -275,12 +275,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  /* 2px moved from the bottom pad to the top: the whole control row sits 2px
-     lower in the card (it read too high against the textarea) while the
-     controls' own centering stays untouched. */
-  margin: 0 16px;
-  border-top: 0.5px solid var(--dsw-alias-border-l1);
-  padding: 10px 0 12px;
+  padding: 4px 8px 8px;
   min-width: 0;
   /* Size container so the chips inside can collapse to icon-only when the
      card runs out of row width (PermissionSelect @container rule). Anonymous
@@ -352,13 +347,13 @@
   }
 }
 
-/* Attach circle (figma + control): 28px, selector fill, primary glyph. */
+/* The attachment and send controls share a diameter and vertical center. */
 .add {
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 999px;
   corner-shape: round;
@@ -412,13 +407,13 @@
   cursor: default;
 }
 
-/* Primary send uses the shared graphite action material. */
+/* The send control keeps its semantic primary fill in both palettes. */
 .primary {
   display: grid;
   place-items: center;
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-button-info-fill);
@@ -427,10 +422,6 @@
   color: var(--dsw-alias-label-on-color);
   cursor: pointer;
   transition: background-color 100ms ease;
-  /* Opts out of the row's 2px downward shift (.row top pad): the send circle
-     keeps its original seat while the smaller chips sit lower. Transform, not
-     margin, so flex centering math is untouched. */
-  transform: translateY(-2px);
 }
 
 /* Solid artwork uses a smaller footprint than the thin send arrow. */

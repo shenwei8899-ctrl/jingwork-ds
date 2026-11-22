@@ -1,26 +1,25 @@
-/** Host configuration and page bootstrap for Models credential onboarding. */
-
+/** Host Loader entry declaring the Models credential-onboarding choice; onboarding belongs to the Client. */
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-host-webserver'
+import z from '@deepseek-ai/schemastery'
+import type { ModelsConfig } from './types.ts'
 import type {} from '@deepseek-ai/dsh-settings'
-import { type Config, ONBOARDING_CONFIG_GLOBAL } from './onboarding-config.ts'
 
-export { Config } from './onboarding-config.ts'
+/** Credential-onboarding choice synced to the browser. */
+export type Config = ModelsConfig
+
+/** Credential-onboarding choice synced to the browser. */
+export const Config = z.object({
+  credentialOnboarding: z.boolean().default(true).volatile(),
+  jingworkSetupComplete: z.boolean().default(false).volatile(),
+})
 
 /**
- * Publish the credential-onboarding choice before browser plugins activate.
- * @param ctx - Host context collecting the page's initialization data.
- * @param config - plugin options with schema defaults applied by the Loader.
+ * Keep the JingWork progress field out of generated settings cards. The browser receives volatile Config fields.
+ * @param ctx - Host context providing settings metadata.
+ * @param _config - Validated options, synchronized to the browser by the Loader.
  */
-export function apply(ctx: Context, config: Config): void {
+export function apply(ctx: Context, _config: Config): void {
   ctx.inject(['settings'], (scope) => {
     scope.effect(() => scope.settings.configure({ auto: false }, ctx.fiber))
-  })
-  ctx.on('webserver/index-inject', (table) => {
-    table.push({
-      kind: 'global',
-      name: ONBOARDING_CONFIG_GLOBAL,
-      value: { credentialOnboarding: config.credentialOnboarding },
-    })
   })
 }

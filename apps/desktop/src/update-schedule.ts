@@ -68,7 +68,7 @@ export class DesktopUpdateSchedule {
     this.pending = Promise.resolve().then(() => {
       if (this.disposed) throw new Error('desktop update: polling is disposed')
       return this.updates.check(manual)
-    }).then(async state => state.phase === 'available' ? this.downloadAvailable() : state).then(
+    }).then(async state => this.autoDownload && state.phase === 'available' ? this.downloadAvailable() : state).then(
       (state) => {
         this.complete(state.phase === 'error' && state.failedOperation === 'check')
         return state

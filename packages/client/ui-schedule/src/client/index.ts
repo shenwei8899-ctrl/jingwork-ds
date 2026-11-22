@@ -225,8 +225,14 @@ export function apply(ctx: ClientContext): void {
       locale: MANAGER_NS,
       inject: (): ScheduleTaskCatalogInjected & ScheduleTaskBindingInjected => ({ hooks: detail.hooks, taskBindings }),
     }, ScheduleTaskTabTitle))
+    // New and every recommendation open a new conversation with a request in its
+    // composer, appended to the draft of a reused blank conversation.
+    const startWithPrompt = (prompt: string): void => {
+      ctx.uiWorkspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
+    }
     const managerFace: TaskManagerInjected = {
       ...detail,
+      onUseRecommendation: startWithPrompt,
       onNewTask: () => { ctx.uiWorkspace.startSession() },
       onClearEnded: async () => {
         const outcome = await clearEnded()
@@ -254,8 +260,21 @@ export function apply(ctx: ClientContext): void {
       locale: MANAGER_NS,
       store: createEditorStore(),
       inject: (): TaskManagerInjected => ({
-        ...managerFace,
-        onNewTask: () => { ctx.uiWorkspace.startSession(undefined, { prompt: t('host.createPrompt'), whenDraftExists: 'append' }) },
+        ...detail,
+        onNewTask: () => { startWithPrompt(t('host.createPrompt')) },
+        onUseRecommendation: startWithPrompt,
+        onClearEnded: async () => {
+          const outcome = await clearEnded()
+          deleteToast.reportClear(outcome)
+        },
+        onCreateTask: async (request) => {
+          const result = await settle(() => ctx.remote.schedule.create(request))
+          if (result === undefined) return { failed: 'host.createError' }
+          if (!result.ok) return { failed: inputCorrection(result.error) ?? 'host.createError' }
+          manager.retainCreated(result.value)
+          await refresh()
+          return { created: result.value }
+        },
       }),
     }, TaskManagerPage))
     yield ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
