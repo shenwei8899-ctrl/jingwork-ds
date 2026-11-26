@@ -4,8 +4,8 @@ import { desktopPresentationProduct, desktopProductName, desktopWelcomeLocale } 
 
 describe('Desktop product presentation', () => {
   it('supplies native product names for renderer titles', () => {
-    expect(desktopProductName('jingwork')).toBe('JingWork')
-    expect(desktopProductName('harness')).toBe('DeepSeek Harness')
+    expect(desktopProductName('jingwork')).toBe('小竞同学')
+    expect(desktopProductName('harness')).toBe('小竞同学')
   })
   it.each([
     [[], 'harness'],
@@ -20,13 +20,13 @@ describe('Desktop product presentation', () => {
     expect(() => desktopPresentationProduct([`--dsh-desktop-product=${product}`])).toThrow('unsupported renderer product')
   })
 
-  it.each(['en', 'zh-CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])('localizes JingWork welcome without mutating %s', (language) => {
+  it.each(['en', 'zh-CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])('localizes 小竞同学 welcome without mutating %s', (language) => {
     const harness = resolveDesktopLocale(language)
     const jingwork = desktopWelcomeLocale(harness, 'jingwork')
-    expect(jingwork.messages).toMatchObject({ welcomeTitle: 'JingWork', welcomeBrand: 'JingWork', welcomeTaglineBrand: 'JingWork' })
+    expect(jingwork.messages).toMatchObject({ welcomeTitle: '小竞同学', welcomeBrand: '小竞同学', welcomeTaglineBrand: '小竞同学' })
     expect(jingwork.messages.welcomeKeyDescription).not.toContain('Harness')
     expect(jingwork.messages.welcomeSignIn).toBe(harness.messages.welcomeSignIn)
-    expect(harness.messages.welcomeBrand).toBe('DeepSeek Harness')
+    expect(harness.messages.welcomeBrand).toBe('小竞同学')
     expect(desktopWelcomeLocale(harness, 'harness')).toBe(harness)
   })
 })

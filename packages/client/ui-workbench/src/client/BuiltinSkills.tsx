@@ -7,13 +7,13 @@ import { BUILTIN_SKILL_COPY } from './builtin-skill-copy.ts'
 import cardStyles from './card.module.css'
 import css from './page.module.css'
 
-type Props = Pick<PropsLocale<'workbench'>, 't'> & { query: string }
+type Props = Pick<PropsLocale<'workbench'>, 't'> & { query: string; showHeading?: boolean }
 
 /** Render packaged repository skill metadata without altering the session's invocable catalog.
  * @param props Localized labels and the page's search query.
  * @returns Built-in skill cards and their description dialog.
  */
-export function BuiltinSkills({ t, query }: Props) {
+export function BuiltinSkills({ t, query, showHeading = true }: Props) {
   const [selectedName, setSelectedName] = useState<string | null>(null)
   const catalog = builtinSkills()
   const skills = Object.entries(BUILTIN_SKILL_COPY).flatMap(([name, copy]) => {
@@ -29,10 +29,10 @@ export function BuiltinSkills({ t, query }: Props) {
   return (
     <>
       <section className={css.skillCatalog} aria-label={t('builtinSkills')}>
-        <div className={css.skillSectionHeader}>
+        {showHeading && <div className={css.skillSectionHeader}>
           <h2>{t('builtinSkills')}</h2>
           <span>{skills.length}</span>
-        </div>
+        </div>}
         <p className={css.skillHint}>{t('builtinSkillHint')}</p>
         <div className={css.skillGrid}>
           {matching.map(skill => (

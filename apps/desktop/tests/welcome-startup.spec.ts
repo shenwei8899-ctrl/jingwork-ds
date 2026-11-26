@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   hasApiKey: false,
   jingwork: undefined as JingworkLoginConfig | undefined,
   jingworkRestore: vi.fn(async () => false),
+  jingworkActive: false,
   jingworkEnter: undefined as (() => Promise<void>) | undefined,
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   listeners: new Map<string, (...args: unknown[]) => void>(),
@@ -47,6 +48,8 @@ const state = vi.hoisted(() => ({
   operations: undefined as WelcomeOperations | undefined,
   nativeTheme: { themeSource: 'system', shouldUseDarkColors: false, on: vi.fn(), removeListener: vi.fn() },
 }))
+
+vi.mock('../src/locale-cache.ts', () => ({ readDesktopLocaleCache: () => undefined, writeDesktopLocaleCache: vi.fn() }))
 
 vi.mock('../src/crash-report.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/crash-report.ts')>(),
@@ -70,6 +73,7 @@ vi.mock('electron', () => ({
     setAppLogsPath: vi.fn(),
     getPreferredSystemLanguages: () => ['en-US'],
     on: (name: string, callback: (...args: unknown[]) => void) => { state.appListeners.set(name, callback) },
+    once: (name: string, callback: (...args: unknown[]) => void) => { state.appListeners.set(name, callback) },
     quit: state.quit,
     exit: vi.fn(),
   },
@@ -136,6 +140,7 @@ vi.mock('../src/welcome-backend.ts', () => ({
   connectDesktopWelcome: () => ({
     analyticsEnabled: async () => false,
     readLocalePreference: async () => state.preference,
+    syncModels: vi.fn(async () => {}),
     read: async () => {
       await state.beforeRead()
       return { loggedIn: false, hasApiKey: state.hasApiKey, writable: true,
@@ -167,18 +172,24 @@ vi.mock('../src/update-coordinator.ts', () => ({ DesktopUpdateCoordinator: class
 } }))
 vi.mock('../src/jingwork-auth.ts', () => ({
   readJingworkLoginConfig: () => state.jingwork,
-  JingworkDesktopAuth: class { restore = state.jingworkRestore },
+  JingworkDesktopAuth: class {
+    restore = async () => { await state.jingworkRestore(); return state.jingworkActive }
+    get accountId() { return state.jingworkActive ? 'fixture-user' : undefined }
+    origin = 'http://127.0.0.1:45173'
+    models = vi.fn(async () => [])
+  },
 }))
 vi.mock('../src/jingwork-client-logs.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/jingwork-client-logs.ts')>(),
   JingworkClientLogs: { open: async () => ({ close: async () => {}, runtime: vi.fn(), operation: vi.fn() }) },
 }))
-vi.mock('../src/jingwork-conversation-sync.ts', () => ({ startJingworkConversationSync: async () => ({ dispose: async () => {} }) }))
+vi.mock('../src/jingwork-conversation-sync.ts', () => ({ startJingworkConversationSync: async () => async () => {} }))
+vi.mock('../src/jingwork-models.ts', () => ({ startJingworkModels: async () => ({ dispose: async () => {} }) }))
 vi.mock('../src/jingwork-knowledge.ts', () => ({ startJingworkKnowledge: async () => ({ environment: {}, dispose: async () => {} }) }))
 vi.mock('../src/jingwork-window.ts', () => ({
   openJingworkWelcome: (_locale: DesktopLocale, _auth: unknown, enter: () => Promise<void>) => {
-    state.jingworkEnter = enter
-    return { once: vi.fn(), close: state.closeWelcome, isDestroyed: () => false,
+    state.jingworkEnter = async () => { state.jingworkActive = true; await enter() }
+    return { once: vi.fn(), hide: vi.fn(), close: state.closeWelcome, isDestroyed: () => false,
       show: vi.fn(), focus: vi.fn(), webContents: { send: vi.fn() } }
   },
 }))
@@ -187,7 +198,7 @@ vi.mock('../src/welcome-window.ts', () => ({
     state.welcomeLocale = locale
     state.operations = operations
     await state.beforeWelcome()
-    return { once: vi.fn(), close: state.closeWelcome, isDestroyed: () => false,
+    return { once: vi.fn(), hide: vi.fn(), close: state.closeWelcome, isDestroyed: () => false,
       show: vi.fn(), focus: vi.fn(), webContents: { send: vi.fn() } }
   },
 }))
@@ -340,6 +351,7 @@ it.each([false, true])('uses Jingwork authorization independently of model API k
   vi.resetModules()
   vi.clearAllMocks()
   state.jingwork = { url: 'http://127.0.0.1:45173', requestTimeoutMs: 15000 }
+  state.jingworkActive = cached
   state.jingworkRestore.mockResolvedValue(cached)
   state.jingworkEnter = undefined
   state.hasApiKey = true
@@ -357,18 +369,16 @@ it.each([false, true])('uses Jingwork authorization independently of model API k
   vi.stubEnv('DSH_DESKTOP_MANDATORY_UPDATE_CONFIG', undefined)
   vi.stubEnv('DSH_DESKTOP_UPDATE_JOURNAL_DIR', undefined)
   await import('../src/main.ts').then(({ startDesktop }) => { startDesktop() })
-  await vi.waitFor(() => { expect(state.jingworkRestore).toHaveBeenCalledOnce() })
+  await vi.waitFor(() => { expect(state.jingworkRestore).toHaveBeenCalled() })
   if (cached) {
     await vi.waitFor(() => { expect(state.showWorkspace).toHaveBeenCalledOnce() })
     expect(state.jingworkEnter).toBeUndefined()
   } else {
     await vi.waitFor(() => { expect(state.jingworkEnter).toBeDefined() })
     expect(state.showWorkspace).not.toHaveBeenCalled()
-    state.accountListener!({ status: 'credential-stored', links: { usageUrl: '', topUpUrl: '' },
-      attempt: { id: 'legacy' as NonNullable<AccountView['attempt']>['id'], phase: 'succeeded' } })
     expect(state.showWorkspace).not.toHaveBeenCalled()
     await state.jingworkEnter!()
-    expect(state.showWorkspace).toHaveBeenCalledOnce()
+    await vi.waitFor(() => { expect(state.showWorkspace).toHaveBeenCalledOnce() })
   }
   expect(state.operations).toBeUndefined()
 })

@@ -24,7 +24,7 @@ function fixture(product: 'harness' | 'jingwork' = 'harness') {
   const resources = join(application, ...platform === 'darwin' ? ['Contents', 'Resources'] : ['resources'])
   const cli = join(resources, 'runtime', 'cli')
   prepareDesktopCli(cli, platform, product)
-  const electron = join(application, ...platform === 'darwin' ? ['Contents', 'MacOS', product === 'jingwork' ? 'JingWork' : 'DeepSeek Harness'] : [product === 'jingwork' ? 'JingWork.exe' : 'DeepSeek Harness.exe'])
+  const electron = join(application, ...platform === 'darwin' ? ['Contents', 'MacOS', product === 'jingwork' ? '小竞同学' : 'DeepSeek Harness'] : [product === 'jingwork' ? 'JingWork.exe' : 'DeepSeek Harness.exe'])
   mkdirSync(dirname(electron), { recursive: true })
   if (platform === 'win32') copyFileSync(process.execPath, electron)
   else symlinkSync(process.execPath, electron)

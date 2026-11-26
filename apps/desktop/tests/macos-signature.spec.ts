@@ -177,38 +177,40 @@ describe('desktop macOS release signature', () => {
     expect(config.artifactBuildCompleted({ file: '/tmp/local-unsigned.dmg' })).toBeUndefined()
   })
 
-  it.each(['arm64', 'x64'])('packages JingWork macOS %s with independent application metadata', async (arch) => {
+  it.each(['arm64', 'x64'])('packages 小竞同学 macOS %s with independent application metadata', async (arch) => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     const config = createElectronBuilderConfig(localMacOSPackageEnvironment({}), 'darwin', arch)
     expect(config.appId).toBe('com.jingwork.desktop')
-    expect(config.productName).toBe('JingWork')
-    expect(config.protocols).toEqual([{ name: 'JingWork', schemes: ['jingwork'] }])
+    expect(config.productName).toBe('小竞同学')
+    expect(config.mac.executableName).toBeUndefined()
+    expect(config.protocols).toEqual([{ name: '小竞同学', schemes: ['jingwork'] }])
     expect(config.extraMetadata).toMatchObject({
-      dshDesktopAppId: 'com.jingwork.desktop', dshDesktopProduct: 'jingwork', name: 'jingwork', productName: 'JingWork',
+      dshDesktopAppId: 'com.jingwork.desktop', dshDesktopProduct: 'jingwork', name: 'jingwork', productName: '小竞同学',
     })
-    expect(config.mac.extendInfo.NSMicrophoneUsageDescription).toMatch(/^JingWork /u)
+    expect(config.mac.extendInfo.NSMicrophoneUsageDescription).toMatch(/^小竞同学 /u)
     expect(portablePath(config.extraResources[1]?.from ?? '')).toMatch(/\/icon-jingwork\.png$/u)
     expect(config.extraResources).toHaveLength(3)
     const login = config.extraResources.find(resource => resource.to === 'jingwork-login.json')
     expect(login).toBeDefined()
-    if (login === undefined) throw new Error('JingWork package must include its login deployment')
+    if (login === undefined) throw new Error('小竞同学 package must include its login deployment')
     expect(portablePath(login.from)).toMatch(/\/config\/jingwork-login\.json$/u)
-    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://jingwork.openswarm.run' })
+    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://xxh-test.hnjing.com/work' })
     expect(config.publish).toBeNull()
     await expect(validateConfiguration(config, { isEnabled: false })).resolves.toBeUndefined()
   })
 
-  it.each(['x64', 'arm64'])('includes JingWork identity and login configuration in unsigned Windows %s', async (arch) => {
+  it.each(['x64', 'arm64'])('includes 小竞同学 identity and login configuration in unsigned Windows %s', async (arch) => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     const { localWindowsPackageEnvironment } = await import('../scripts/desktop-package-environment.mjs')
     const config = createElectronBuilderConfig(localWindowsPackageEnvironment({}), 'win32', arch)
-    expect(config.productName).toBe('JingWork')
+    expect(config.productName).toBe('小竞同学')
     expect(config.extraMetadata).toMatchObject({ dshDesktopAppId: 'com.jingwork.desktop', dshDesktopProduct: 'jingwork' })
-    expect(config.protocols).toEqual([{ name: 'JingWork', schemes: ['jingwork'] }])
+    expect(config.protocols).toEqual([{ name: '小竞同学', schemes: ['jingwork'] }])
+    expect(config.win.executableName).toBe('JingWork')
     expect(portablePath(config.win.icon)).toMatch(/icon-jingwork\.png$/u)
     const login = config.extraResources.find(resource => resource.to === 'jingwork-login.json')
-    if (login === undefined) throw new Error('Windows JingWork package must include its login deployment')
-    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://jingwork.openswarm.run' })
+    if (login === undefined) throw new Error('Windows 小竞同学 package must include its login deployment')
+    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://xxh-test.hnjing.com/work' })
     await expect(validateConfiguration(config, { isEnabled: false })).resolves.toBeUndefined()
   })
 
@@ -219,15 +221,14 @@ describe('desktop macOS release signature', () => {
   })
 
   it.each([
-    { platform: 'darwin', unsigned: '0', appId: 'com.jingwork.desktop' },
     { platform: 'linux', unsigned: '1', appId: 'com.jingwork.desktop' },
     { platform: 'darwin', unsigned: '1', appId: 'com.deepseek.harness' },
-  ] as const)('rejects JingWork configuration outside its unsigned desktop identity %j', async ({ platform, unsigned, appId }) => {
+  ] as const)('rejects 小竞同学 configuration outside its desktop identity %j', async ({ platform, unsigned, appId }) => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     expect(() => createElectronBuilderConfig({
       DSH_DESKTOP_APP_ID: appId, DSH_DESKTOP_PRODUCT: 'jingwork', DSH_DESKTOP_UNSIGNED: unsigned,
       DSH_DESKTOP_TARGET_PLATFORM: platform,
-    }, platform, 'arm64')).toThrow('JingWork requires unsigned macOS or Windows packaging with app ID com.jingwork.desktop')
+    }, platform, 'arm64')).toThrow('小竞同学 requires macOS or Windows packaging with app ID com.jingwork.desktop')
   })
 
   it('omits mandatory-update policy from local macOS builds even when release settings are supplied', async () => {

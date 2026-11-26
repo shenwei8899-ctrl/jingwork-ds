@@ -3,11 +3,11 @@ import { expect, it } from 'vitest'
 import { en, zh, ja, es, fr, de, ru, pt } from '../src/client/locales.ts'
 import { onboardingProductCopy } from '../src/client/onboarding-product.ts'
 
-it.each([en, zh, ja, es, fr, de, ru, pt])('resolves JingWork branding in every supported onboarding language', (copy) => {
+it.each([en, zh, ja, es, fr, de, ru, pt])('resolves 小竞同学 branding in every supported onboarding language', (copy) => {
   const translate = onboardingProductCopy(key => copy[key], 'jingwork')
-  expect(translate('onboardingBrand')).toBe('JingWork')
+  expect(translate('onboardingBrand')).toBe('小竞同学')
   for (const key of ['onboardingIntroduction', 'onboardingCreditDescription', 'onboardingProcessDescription', 'onboardingNoCreditDescription'] as const) {
-    expect(translate(key)).toContain('JingWork')
+    expect(translate(key)).toContain('小竞同学')
     expect(translate(key)).not.toContain('DeepSeek Harness')
   }
 })
@@ -17,7 +17,7 @@ it('keeps the Harness locale binding unchanged', () => {
   expect(onboardingProductCopy(translate, 'harness')).toBe(translate)
 })
 
-it('scopes the JingWork responsive layout and uses theme-owned artwork colors', () => {
+it('scopes the 小竞同学 responsive layout and uses theme-owned artwork colors', () => {
   const page = readFileSync(new URL('../src/client/DesktopOnboarding.module.css', import.meta.url), 'utf8')
   const artwork = readFileSync(new URL('../src/client/JingworkOnboardingArtwork.module.css', import.meta.url), 'utf8')
   expect(page).toContain(".page[data-product='jingwork'] { --page-padding: clamp(24px, 5vw, 64px); overflow: auto; }")

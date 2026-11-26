@@ -1,8 +1,8 @@
-/** JingWork model setup copy, with English used by other interface languages. */
+/** 小竞同学 model setup copy, with English used by other interface languages. */
 
 /** English guide strings shared by the typed locale dictionaries. */
 export const jingworkSetupEn = {
-  jingworkWelcomeTitle: 'Welcome to JingWork',
+  jingworkWelcomeTitle: 'Welcome to 小竞同学',
   jingworkWelcomeDescription: 'Choose a model to start working with your local tools and skills.',
   jingworkGetStarted: 'Get started',
   jingworkModelsTitle: 'Set up your model',
@@ -17,14 +17,14 @@ export const jingworkSetupEn = {
   jingworkSaveError: 'Could not save setup progress. Try again.',
   jingworkRetrySave: 'Retry saving',
   jingworkCheckingModels: 'Checking model configuration',
-  jingworkStart: 'Start using JingWork',
+  jingworkStart: 'Start using 小竞同学',
   jingworkLater: 'Set up later',
   jingworkBack: 'Back',
 }
 
 /** Chinese guide strings with the English dictionary's complete key set. */
 export const jingworkSetupZh: Record<keyof typeof jingworkSetupEn, string> = {
-  jingworkWelcomeTitle: '欢迎使用 JingWork',
+  jingworkWelcomeTitle: '欢迎使用 小竞同学',
   jingworkWelcomeDescription: '连接模型，开始使用本地工具和技能处理工作任务',
   jingworkGetStarted: '开始设置',
   jingworkModelsTitle: '设置你的模型',
@@ -39,7 +39,25 @@ export const jingworkSetupZh: Record<keyof typeof jingworkSetupEn, string> = {
   jingworkSaveError: '无法保存设置进度，请重试',
   jingworkRetrySave: '重新保存',
   jingworkCheckingModels: '正在检查模型配置',
-  jingworkStart: '开始使用 JingWork',
+  jingworkStart: '开始使用 小竞同学',
   jingworkLater: '稍后配置',
   jingworkBack: '返回',
 }
+
+/** English fallback copy for the ja interface. */
+export const jingworkSetupJa = { ...jingworkSetupEn }
+
+/** English fallback copy for the es interface. */
+export const jingworkSetupEs = { ...jingworkSetupEn }
+
+/** English fallback copy for the fr interface. */
+export const jingworkSetupFr = { ...jingworkSetupEn }
+
+/** English fallback copy for the de interface. */
+export const jingworkSetupDe = { ...jingworkSetupEn }
+
+/** English fallback copy for the ru interface. */
+export const jingworkSetupRu = { ...jingworkSetupEn }
+
+/** English fallback copy for the pt interface. */
+export const jingworkSetupPt = { ...jingworkSetupEn }

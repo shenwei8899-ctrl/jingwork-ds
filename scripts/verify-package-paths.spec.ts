@@ -26,6 +26,13 @@ function scan(file: string, source: string) {
 }
 
 describe('historical package references', () => {
+  it('checks local references beside version-pinned remote links', () => {
+    const file = 'docs/current.md'
+    const url = `https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-alpha.2/${removedReference}`
+    expect(scan(file, `[Historical file](${url})\n\`${removedReference}\``))
+      .toEqual([{ file, line: 2, ref: removedReference }])
+  })
+
   it.each(['v0.md', 'v3.md', 'v10.zh.md'])('preserves checked historical source paths in %s', (name) => {
     const file = `docs/persistence-changes/historical-formats/${name}`
     for (const newline of ['\n', '\r\n']) {

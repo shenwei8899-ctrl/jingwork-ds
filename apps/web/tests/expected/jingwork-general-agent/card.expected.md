@@ -1,0 +1,8 @@
+- article:
+  - heading "竞网通用智能体" [level=2]
+  - text: 智能体 ID jingwork-general
+  - button "复制 ID"
+  - text: 可用
+  - paragraph: 自动连接全部有权访问的竞网知识库，按需调用竞网技能库与已发布的共享技能
+  - button "设为默认"
+  - button "开始对话"

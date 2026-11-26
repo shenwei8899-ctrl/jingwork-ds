@@ -67,7 +67,7 @@ export function EnterpriseModels({ load, select, t }: InjectFace<EnterpriseModel
     {error && <p role="alert" className={styles['error']}>{t('enterpriseFailed')}</p>}
     {catalog !== null && catalog.models.length === 0 && <p>{t('enterpriseEmpty')}</p>}
     {catalog !== null && catalog.models.length > 0 && <>
-      <select aria-label={t('enterpriseTitle')} className={styles['enterpriseSelect']} value={selected}
+      <select aria-label={t('enterpriseTitle')} className={`${styles['enterpriseSelect']} ${styles['selectInput']}`} value={selected}
         disabled={loading || saving} onChange={(event) => { setSelected(event.target.value) }}>
         {catalog.models.map(model => <option key={model.id} value={model.id}>{model.name} · {model.provider}</option>)}
       </select>

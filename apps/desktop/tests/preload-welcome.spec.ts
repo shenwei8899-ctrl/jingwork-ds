@@ -13,6 +13,6 @@ it.each(['harness', 'jingwork'] as const)('exposes localized %s welcome identity
   await import('../src/preload-welcome.ts')
   const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshWelcome')?.[1] as WelcomeApi
   expect(api.product).toBe(product)
-  expect(api.messages.welcomeBrand).toBe(product === 'jingwork' ? 'JingWork' : 'DeepSeek Harness')
+  expect(api.messages.welcomeBrand).toBe('小竞同学')
   expect(api.messages.welcomeSignIn).toBe('登录')
 })

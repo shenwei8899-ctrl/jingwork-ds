@@ -1,0 +1,18 @@
+- dialog "设置":
+  - text: 设置
+  - navigation:
+    - button "企业账号"
+    - button "通用设置"
+    - button "模型"
+    - button "插件管理"
+    - button "Agent 预设"
+    - button "远程连接"
+  - button "打开配置文件"
+  - button "关闭"
+  - region "企业账号":
+    - paragraph: 竞网知识库连接器自动使用此 Key 作为 X-Linker-Api-Key
+    - text: 用户默认 Key
+    - textbox "用户默认 Key": aimkey_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    - button "查看 Key"
+    - button "复制 Key"
+    - status

@@ -90,7 +90,7 @@ export function openJingworkWelcome(
           @media (prefers-reduced-motion: reduce) { .login { transition: none; } }
           </style></head><body><div class="titlebar" aria-hidden="true"></div><main>
           <section class="welcome" aria-labelledby="welcome-title">
-            <img class="logo" src="data:image/png;base64,${logo}" alt="JingWork">
+            <img class="logo" src="data:image/png;base64,${logo}" alt="${escape(locale.messages.jingworkBrand)}">
             <h1 id="welcome-title">${escape(locale.messages.jingworkWelcomeTitle)}</h1>
             <a class="login" href="${escape(attempt.url)}">${escape(locale.messages.jingworkLoginBrowser)}</a>
             <p class="hint">${escape(locale.messages.jingworkLoginBrowserHint)}</p>

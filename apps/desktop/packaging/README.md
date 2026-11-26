@@ -181,7 +181,7 @@ pnpm run package:desktop:mac:x64:unsigned
 
 Add `--check` to validate local configuration and tools without building, or `--dir` to stop at the unpacked application. The DMG is `apps/desktop/.desktop-build/targets/<target>/unsigned-artifacts/deepseek-harness-<version>-mac-<arch>-unsigned.dmg`. After all checks pass, the command prints `DMG:` followed by its absolute path. Open it and copy the application to a local test directory.
 
-These commands package `JingWork.app` with application ID `com.jingwork.desktop` and the `jingwork://open` link. JingWork starts with [fresh, product-owned data directories](../README.md#installation-ownership) and can run alongside DeepSeek Harness. Its optional terminal command is `jingwork`.
+These commands package `小竞同学.app` with application ID `com.jingwork.desktop` and the `jingwork://open` link. JingWork starts with [fresh, product-owned data directories](../README.md#installation-ownership) and can run alongside DeepSeek Harness. Its optional terminal command is `jingwork`.
 
 JingWork packaging copies the public deployment settings in `config/jingwork-login.json` to `resources/jingwork-login.json`. Fresh installations use the deployed JingWork login and registration page. Per-installation overrides and configuration failures follow the [native account configuration rules](../README.md#local-desktop-settings).
 

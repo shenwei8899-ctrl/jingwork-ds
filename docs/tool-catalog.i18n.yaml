@@ -9,8 +9,14 @@
   en: 6cc2cd9ced70bb09
   zh: 1c0e6cb4ba2ed637
 /tool-schema-catalog/tool-package-map:
-  en: 30abd845c15aab11
-  zh: 584288adf33e54ac
+  en: 222ebad2a094b401
+  zh: 3dadc32e4177f9dd
+/tool-schema-catalog/deepseek-ai-dsh-knowledge:
+  en: ddf669dbfeeefe57
+  zh: ddf669dbfeeefe57
+/tool-schema-catalog/deepseek-ai-dsh-knowledge/knowledge-search:
+  en: d777870836ad10d3
+  zh: c2a65fc2f22e34f8
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-control:
   en: 79ab575ea6da86e2
   zh: 79ab575ea6da86e2

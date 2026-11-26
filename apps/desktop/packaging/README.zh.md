@@ -181,7 +181,7 @@ pnpm run package:desktop:mac:x64:unsigned
 
 添加 `--check` 仅验证本地配置和工具而不构建，或添加 `--dir` 只生成解包应用。DMG 路径为 `apps/desktop/.desktop-build/targets/<target>/unsigned-artifacts/deepseek-harness-<version>-mac-<arch>-unsigned.dmg`。所有检查通过后，命令打印 `DMG:` 及其绝对路径。打开后将应用复制到本地测试目录。
 
-这些命令打包 `JingWork.app`，使用应用 ID `com.jingwork.desktop` 和 `jingwork://open` 链接。JingWork 从[全新、产品专属的数据目录](../README.zh.md#installation-ownership)启动，可与 DeepSeek Harness 同时运行。其可选终端命令为 `jingwork`。
+这些命令打包 `小竞同学.app`，使用应用 ID `com.jingwork.desktop` 和 `jingwork://open` 链接。JingWork 从[全新、产品专属的数据目录](../README.zh.md#installation-ownership)启动，可与 DeepSeek Harness 同时运行。其可选终端命令为 `jingwork`。
 
 JingWork 打包会将 `config/jingwork-login.json` 中的公共部署设置复制到 `resources/jingwork-login.json`。全新安装使用已部署的 JingWork 登录与注册页面。安装专属覆盖配置和配置失败的处理遵循[原生账号配置规则](../README.zh.md#local-desktop-settings)。
 

@@ -5,6 +5,22 @@ import { workbenchPresets } from '../src/presets.ts'
 import { validateWorkbench } from '../src/validation.ts'
 import { resolveExpert } from '../src/expert.ts'
 
+it('keeps managed knowledge connections independent from the shared Skill catalog', () => {
+  const data = defaultWorkbench()
+  data.connectors = [{ slug: 'jingwork-knowledge', name: '竞网知识库', transport: 'streamable-http',
+    url: 'https://aim.hnjing.com/linker/mcp-servers/know-kb-read', command: '', args: [], enabled: true }]
+  data.experts.push({ slug: 'jingwork-general', name: '竞网通用智能体', description: 'All enterprise resources',
+    instructions: 'Use the connected knowledge catalog and load matching Skills.', category: 'builtin', enabled: true,
+    skills: [], connectors: ['jingwork-knowledge'] })
+  const definitions = workbenchPresets(validateWorkbench(data))
+  const general = definitions.find(item => item.id === 'workbench-jingwork-general')
+  expect(general?.plugins.find(item => item.id === 'mcp-jingwork-knowledge')?.config).toMatchObject({ serverName: 'jingwork-knowledge' })
+  expect(general?.plugins.some(item => item.id?.startsWith('knowledge-'))).toBe(false)
+  data.experts[0]!.connectors = ['jingwork-knowledge']
+  const personal = workbenchPresets(data).find(item => item.id === 'workbench-assistant')
+  expect(personal?.plugins.find(item => item.id === 'mcp-jingwork-knowledge')?.config).not.toHaveProperty('enterpriseSkills')
+})
+
 describe('workbench configuration', () => {
   it('provides independent default experts and a team with real delegation tools', () => {
     const data = validateWorkbench(defaultWorkbench())
@@ -196,4 +212,13 @@ it('preserves selected backend knowledge identifiers through validation and team
     retrieval: { bases: ['product'], timeoutMs: 5000, maxBytes: 4096 },
   })
   expect(() => validateWorkbench({ ...data, experts: [{ ...data.experts[0], knowledgeBases: [''] }] })).toThrow()
+})
+
+it('keeps Skill discovery and invocation available when an Agent has no file tools or skill assignments', () => {
+  const data = defaultWorkbench()
+  data.experts[0]!.tools = []
+  data.experts[0]!.skills = []
+  const preset = workbenchPresets(data).find(item => item.id === 'workbench-assistant')!
+  expect(preset.plugins.map(item => item.id)).toEqual(expect.arrayContaining(['skill-filesystem', 'tool-skill']))
+  expect(preset.plugins.map(item => item.id)).not.toContain('tool-fs')
 })

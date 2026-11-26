@@ -105,7 +105,9 @@ describe('ui-settings-models apply', () => {
       const value = createSnapshotStore<boolean | undefined>(undefined)
       const read = (): boolean | undefined => value.getSnapshot()
       const ref = { get: read, getSnapshot: read, subscribe: (fn: () => void) => value.subscribe(fn) }
-      await ctx.plugin({ inject: [...inject], apply }, { credentialOnboarding: ref }).await()
+      await ctx.plugin({ inject: [...inject], apply }, {
+        ...syncedConfig({ jingworkSetupComplete: false }), credentialOnboarding: ref,
+      }).await()
       const source = automaticSource(slots)
       expect(source.getSnapshot()).toBe(true)
       const listener = vi.fn()
@@ -145,7 +147,7 @@ describe('ui-settings-models apply', () => {
     { product: 'harness', enterprise: true, expected: false },
     { product: 'jingwork', enterprise: false, expected: false },
     { product: 'jingwork', enterprise: true, expected: true },
-  ])('registers JingWork setup only for the native enterprise product ($product, $enterprise)', async ({ product, enterprise, expected }) => {
+  ])('registers 小竞同学 setup only for the native enterprise product ($product, $enterprise)', async ({ product, enterprise, expected }) => {
     if (product !== undefined) vi.stubGlobal('dshDesktop', { product })
     if (enterprise) vi.stubGlobal('dshJingwork', {})
     const b = await bench()
@@ -172,7 +174,7 @@ describe('ui-settings-models apply', () => {
     }
   })
 
-  it('confirms JingWork completion through its own Host settings field', async () => {
+  it('confirms 小竞同学 completion through its own Host settings field', async () => {
     vi.stubGlobal('dshDesktop', { product: 'jingwork' })
     vi.stubGlobal('dshJingwork', {})
     const mock = RemoteMock.create().load(remoteDefaultResponses)
@@ -203,7 +205,7 @@ describe('ui-settings-models apply', () => {
     }
   })
 
-  it('keeps the Host-owned JingWork completion field out of generated settings cards', async () => {
+  it('keeps the Host-owned 小竞同学 completion field out of generated settings cards', async () => {
     const b = await bench()
     const dispose = vi.fn()
     const configure = vi.fn((_options: { auto: boolean }) => dispose)

@@ -295,8 +295,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  min-height: 36px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .brandMark {
@@ -486,6 +487,7 @@
   :global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession:hover {
     background: var(--dsw-specific-sidebar-glass-hover);
   }
+}
 
 /* The rail stacks the occupant's controls under the New session icon. */
 .collapsed .newSessionRow {
@@ -525,6 +527,7 @@
   :global([data-platform='darwin']) :where(.root:not([role='dialog'])).collapsed .newSession:hover {
     background: var(--dsw-specific-sidebar-glass-collapsed-hover);
   }
+}
 
 .newSessionLabel {
   max-width: 200px;

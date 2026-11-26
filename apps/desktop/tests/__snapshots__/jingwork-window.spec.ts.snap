@@ -4,7 +4,7 @@ exports[`opens system-browser sign-in and enters only after native authorization
 "data:text/html;charset=utf-8,<!doctype html><html><head><meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-          <title>登录 Jingwork</title>
+          <title>登录 小竞同学</title>
           <style>
           * { box-sizing: border-box; }
           html, body { margin: 0; min-height: 100%; }
@@ -32,8 +32,8 @@ exports[`opens system-browser sign-in and enters only after native authorization
           @media (prefers-reduced-motion: reduce) { .login { transition: none; } }
           </style></head><body><div class="titlebar" aria-hidden="true"></div><main>
           <section class="welcome" aria-labelledby="welcome-title">
-            <img class="logo" src="[bundled-logo]" alt="JingWork">
-            <h1 id="welcome-title">蓝鲸，你的工作好搭子</h1>
+            <img class="logo" src="[bundled-logo]" alt="小竞同学">
+            <h1 id="welcome-title">小竞同学，你的工作好搭子</h1>
             <a class="login" href="http://127.0.0.1:45173/login">企业统一登录</a>
             <p class="hint">在浏览器中完成认证后，将自动进入工作空间</p>
           </section></main></body></html>"

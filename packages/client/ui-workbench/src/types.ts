@@ -94,6 +94,25 @@ export type WorkbenchSkill = {
   description: string
   /** Markdown instructions returned when the skill is invoked. */
   content: string
+  /** Original ZIP manifest and supporting binary files; absent for authored text skills. */
+  package?: {
+    /** YAML frontmatter retained for metadata and invocation policy. */
+    frontmatter: string
+    /** Files relative to SKILL.md, encoded as base64. */
+    files: {
+      /** Portable path relative to the Skill's instruction file. */
+      path: string
+      /** Base64-encoded file bytes. */
+      data: string
+      /** Whether the archive grants owner execution permission to this file. */
+      executable?: boolean
+    }[]
+  }
+}
+/** Read-only resource arrays supplied by live Host configuration. */
+export type WorkbenchSkillView = Omit<WorkbenchSkill, 'package'> & {
+  /** Manifest and resources borrowed from the current configuration revision. */
+  package?: { frontmatter: string; files: readonly { path: string; data: string; executable?: boolean }[] }
 }
 /** Connector settings; HTTP bearer keys stay in the Host credential store. */
 export type Connector = {

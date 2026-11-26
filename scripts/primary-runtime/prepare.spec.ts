@@ -8,6 +8,19 @@ import { expect, it } from 'vitest'
 import { downloadPrimaryRuntimeAsset, primaryRuntimePayloadDigest, prunePnpmForeignNativePackages, smokePrimaryRuntime, unpackPrimaryRuntimeWheel } from './prepare.ts'
 import lock from './lock.json' with { type: 'json' }
 
+it('pins every Node archive to the declared release checksum manifest', () => {
+  const manifest = readFileSync(new URL(`./fixtures/node-v${lock.nodeVersion}-SHASUMS256.txt`, import.meta.url), 'utf8')
+  const checksums = new Map(manifest.trim().split('\n').map((line) => {
+    const [checksum, filename] = line.trim().split(/\s+/u)
+    return [filename, checksum] as const
+  }))
+  for (const [target, artifact] of Object.entries(lock.targets)) {
+    const filename = `node-v${lock.nodeVersion}-${artifact.nodeArchive}`
+    expect(checksums.has(filename), target).toBe(true)
+    expect(artifact.nodeSha256, target).toBe(checksums.get(filename))
+  }
+})
+
 it('covers every SDK wheel target with the shared interpreter lock', () => {
   const platforms = JSON.parse(readFileSync(new URL('../../python/sdk-runtime/platforms.json', import.meta.url), 'utf8')) as Record<string, unknown>
   const desktopOnlyTargets = ['win-arm64']

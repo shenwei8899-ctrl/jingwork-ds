@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-skill-badge",
-  "description": "Bundled dsh badge skill provider for DeepSeek Harness",
+  "description": "Bundled dsh badge skill provider for 小竞同学",
   "version": "0.2.3-alpha.2",
   "publishConfig": {
     "access": "public"

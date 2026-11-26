@@ -56,7 +56,7 @@ it('opens system-browser sign-in and enters only after native authorization', as
   expect(decodeURIComponent(state.load.mock.calls.at(-1)![0])).not.toContain(current.attempt.deviceCode)
   const page = decodeURIComponent(state.load.mock.calls.at(-1)![0])
   expect(page).toContain('data:image/png;base64,')
-  expect(page).toContain('蓝鲸，你的工作好搭子')
+  expect(page).toContain('小竞同学，你的工作好搭子')
   expect(page).toContain('企业统一登录')
   expect(page).toContain('-webkit-app-region: drag')
   expect(page.replace(/src="data:image\/png;base64,[^"]+"/, 'src="[bundled-logo]"')).toMatchSnapshot()

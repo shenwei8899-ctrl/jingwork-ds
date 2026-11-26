@@ -14,5 +14,5 @@ export function onboardingProductCopy(
   translate: (key: AccountKey) => string,
   product: OnboardingProduct,
 ): (key: AccountKey) => string {
-  return product === 'harness' ? translate : key => translate(key).replaceAll('DeepSeek Harness', 'JingWork')
+  return product === 'harness' ? translate : key => translate(key).replaceAll('DeepSeek Harness', '小竞同学')
 }

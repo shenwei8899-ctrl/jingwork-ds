@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-experimental-claude-code-mods",
-  "description": "Experimental bridge: load Claude Code mods (hooks modules) and run their hook chains on DeepSeek Harness extension points",
+  "description": "Experimental bridge: load Claude Code mods (hooks modules) and run their hook chains on 小竞同学 extension points",
   "version": "0.2.3-alpha.2",
   "publishConfig": {
     "access": "public"

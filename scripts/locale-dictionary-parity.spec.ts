@@ -130,7 +130,7 @@ function dictionariesIn(file: string): Dictionary[] {
       const literal = unwrap(decl.initializer)
       if (literal === undefined || !ts.isObjectLiteralExpression(literal)) continue
       if (localeOf(decl.name.text) === undefined) continue
-      found.push({ file: rel, name: decl.name.text, keys: keysOf(literal), templates: templatesOf(literal) })
+      found.push({ file: rel, name: decl.name.text, keys: keysOf(literal, moduleConsts), templates: templatesOf(literal, moduleConsts) })
     }
   }
 
@@ -176,7 +176,7 @@ function dictionariesIn(file: string): Dictionary[] {
         // The namespace expression's source text identifies the pair, so the
         // zh and en calls for one namespace meet and calls for different
         // namespaces stay apart.
-        found.push({ file: rel, name: `${tag.text}@register:${ns.getText(source)}`, keys: keysOf(dictionary), templates: templatesOf(dictionary) })
+        found.push({ file: rel, name: `${tag.text}@register:${ns.getText(source)}`, keys: keysOf(dictionary, moduleConsts), templates: templatesOf(dictionary, moduleConsts) })
       }
     }
     if (ts.isArrayLiteralExpression(node) && node.elements.length >= 2) {
@@ -188,7 +188,7 @@ function dictionariesIn(file: string): Dictionary[] {
         if (tag === undefined || !ts.isStringLiteral(tag)) continue
         if (literal === undefined || !ts.isObjectLiteralExpression(literal)) continue
         if (!SHIPPED_LOCALE_IDS.some(id => id === tag.text)) continue
-        found.push({ file: rel, name: `${tag.text}@inline:${site}`, keys: keysOf(literal), templates: templatesOf(literal) })
+        found.push({ file: rel, name: `${tag.text}@inline:${site}`, keys: keysOf(literal, moduleConsts), templates: templatesOf(literal, moduleConsts) })
       }
     }
     ts.forEachChild(node, visit)
@@ -197,26 +197,39 @@ function dictionariesIn(file: string): Dictionary[] {
   return found
 }
 
-/** Literal templates; shared spread dictionaries are checked at their own declaration. */
-function templatesOf(literal: ts.ObjectLiteralExpression): Readonly<Record<string, string>> {
-  const templates: Record<string, string> = {}
-  for (const property of literal.properties) {
-    if (!ts.isPropertyAssignment(property) || !ts.isStringLiteralLike(property.initializer)) continue
-    if (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) {
-      templates[property.name.text] = property.initializer.text
-    }
-  }
-  return templates
+/** Resolve same-module spreads; imported dictionaries are checked at their declaring module. */
+function propertiesOf(
+  literal: ts.ObjectLiteralExpression,
+  locals: ReadonlyMap<string, ts.Expression>,
+  seen: ReadonlySet<ts.ObjectLiteralExpression> = new Set(),
+): ts.PropertyAssignment[] {
+  if (seen.has(literal)) throw new Error('cyclic locale dictionary spread')
+  const active = new Set(seen).add(literal)
+  return literal.properties.flatMap((property) => {
+    if (ts.isPropertyAssignment(property)) return [property]
+    if (!ts.isSpreadAssignment(property)) return []
+    const expression = unwrap(property.expression)
+    const resolved = expression !== undefined && ts.isIdentifier(expression)
+      ? unwrap(locals.get(expression.text)) : expression
+    return resolved !== undefined && ts.isObjectLiteralExpression(resolved) ? propertiesOf(resolved, locals, active) : []
+  })
 }
 
-/** Declared property names of an object literal, sorted. */
-function keysOf(literal: ts.ObjectLiteralExpression): string[] {
-  const keys: string[] = []
-  for (const prop of literal.properties) {
-    if (!ts.isPropertyAssignment(prop)) continue
-    if (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) keys.push(prop.name.text)
+/** Literal templates, including same-module fallback dictionaries. */
+function templatesOf(literal: ts.ObjectLiteralExpression, locals: ReadonlyMap<string, ts.Expression>): Readonly<Record<string, string>> {
+  const templates = new Map<string, string>()
+  for (const property of propertiesOf(literal, locals)) {
+    if (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name)) continue
+    if (ts.isStringLiteralLike(property.initializer)) templates.set(property.name.text, property.initializer.text)
+    else templates.delete(property.name.text)
   }
-  return keys.sort()
+  return Object.fromEntries(templates)
+}
+
+/** Effective property names of an object literal, sorted. */
+function keysOf(literal: ts.ObjectLiteralExpression, locals: ReadonlyMap<string, ts.Expression>): string[] {
+  return [...new Set(propertiesOf(literal, locals).flatMap(property =>
+    ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) ? [property.name.text] : []))].sort()
 }
 
 /** Look through `satisfies`/`as`/parenthesized wrappers to the literal. */
@@ -307,6 +320,29 @@ function registrationProblems(file: string): string[] {
   visit(source)
   return problems
 }
+
+it('checks inherited locale keys and overridden templates without accepting cyclic spreads', () => {
+  const source = ts.createSourceFile('copy.ts', `
+    const en = { title: 'Hello {name}' };
+    const ja = { ...en, extra: 'Unexpected', title: 'Hello {other}' };
+    const cycle = { ...cycle };
+  `, ts.ScriptTarget.ESNext, true)
+  const locals = new Map<string, ts.Expression>()
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    for (const declaration of statement.declarationList.declarations) {
+      if (ts.isIdentifier(declaration.name) && declaration.initializer !== undefined) {
+        locals.set(declaration.name.text, declaration.initializer)
+      }
+    }
+  }
+  const ja = locals.get('ja')!
+  const cycle = locals.get('cycle')!
+  if (!ts.isObjectLiteralExpression(ja) || !ts.isObjectLiteralExpression(cycle)) throw new Error('missing fixture dictionaries')
+  expect(keysOf(ja, locals)).toEqual(['extra', 'title'])
+  expect(localeTokens(templatesOf(ja, locals)['title']!)).not.toEqual(localeTokens('Hello {name}'))
+  expect(() => keysOf(cycle, locals)).toThrow('cyclic locale dictionary spread')
+})
 
 describe('shipped locale dictionaries', () => {
   it('registers every shipped language alongside every object-form bilingual dictionary', () => {

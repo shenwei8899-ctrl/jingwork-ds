@@ -3,6 +3,7 @@ import { builtinConnector } from './connector-catalog.ts'
 import z from '@deepseek-ai/schemastery'
 import { agentOptionSchema } from './agent-options.ts'
 import type { WorkbenchData } from './types.ts'
+import { validateSkillPackage, workbenchSkillSchema } from './skill-package.ts'
 const slug = z
   .string()
   .pattern(/^[a-z0-9][a-z0-9_-]{0,31}$/)
@@ -22,7 +23,7 @@ const schema = z.object({
         instructions: z.string().min(1).max(65536).required(),
         ...agentOptionSchema,
         knowledge: z.string().max(65536).default(''),
-        skills: z.array(slug).required(),
+        skills: z.array(z.string().pattern(/^[a-z0-9][a-z0-9_-]{0,63}$/u).required()).required(),
         connectors: z.array(slug).required(),
       }),
     )
@@ -39,7 +40,7 @@ const schema = z.object({
     )
     .required(),
   skills: z
-    .array(z.object({ slug, name, description: text, content: z.string().min(1).max(65536).required() }))
+    .array(workbenchSkillSchema)
     .required(),
   connectors: z
     .array(
@@ -63,6 +64,7 @@ const schema = z.object({
  */
 export function validateWorkbench(input: unknown): WorkbenchData {
   const data: WorkbenchData = z.resolve(input, schema, {})[0] as WorkbenchData
+  for (const skill of data.skills) validateSkillPackage(skill)
   for (const rows of [[...data.experts, ...data.teams], data.skills, data.connectors]) {
     if (new Set(rows.map(row => row.slug)).size !== rows.length) throw new Error('Duplicate workbench key')
   }

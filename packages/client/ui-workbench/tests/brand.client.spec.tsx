@@ -6,12 +6,12 @@ import { zh } from '../src/client/locales.ts'
 
 afterEach(cleanup)
 
-it('shows the JingWork whale mark and one-line Harness wordmark', () => {
+it('shows the 小竞同学 whale mark and one-line companion wordmark', () => {
   const mark = render(<JingworkBrandMark size={24} />)
   expect(mark.container.querySelector('img')?.getAttribute('src')).toContain('jingwork-agent.png')
   expect(mark.container.querySelector('img')?.getAttribute('width')).toBe('24')
   const dictionary: Record<string, string> = zh
   const name = render(<JingworkBrandName t={key => dictionary[key] ?? key} />)
   expect(Array.from(name.container.querySelectorAll('span > span')).map(node => node.textContent))
-    .toEqual(['JingWork', 'HARNESS'])
+    .toEqual(['小竞同学', 'AI 工作伙伴'])
 })

@@ -248,7 +248,8 @@ export class CommandUiRuntime extends Service implements CommandUiContract {
       })
     }
     const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
-    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+    return req.query === '' ? sectionRows(visible, this.t, [...this.live.contributions.values()]
+      .filter(row => row.section === 'add').map(row => row.name)) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
   }
 
   /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */

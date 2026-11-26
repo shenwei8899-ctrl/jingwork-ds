@@ -42,7 +42,7 @@ describe('Desktop product bootstrap', () => {
   it('reports an invalid product before importing services or creating private storage', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'desktop-bootstrap-invalid-'))
     const app = { isPackaged: true, getAppPath: () => directory, getLocale: () => 'zh-CN',
-      getName: () => 'JingWork', exit: vi.fn() }
+      getName: () => '小竞同学', exit: vi.fn() }
     const dialog = { showErrorBox: vi.fn() }
     const imported = vi.fn()
     vi.doMock('electron', () => ({ app, dialog }))
@@ -53,7 +53,7 @@ describe('Desktop product bootstrap', () => {
       await import('../src/bootstrap.ts')
       expect(imported).not.toHaveBeenCalled()
       expect(app.exit).toHaveBeenCalledWith(1)
-      expect(dialog.showErrorBox).toHaveBeenCalledWith('JingWork', expect.stringContaining('应用无法启动'))
+      expect(dialog.showErrorBox).toHaveBeenCalledWith('小竞同学', expect.stringContaining('应用无法启动'))
       expect(await readdir(directory)).toEqual(['package.json'])
     } finally { await rm(directory, { recursive: true, force: true }) }
   })

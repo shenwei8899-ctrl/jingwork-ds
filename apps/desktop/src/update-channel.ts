@@ -29,7 +29,7 @@ export function desktopInternalUpdate(manifest: unknown, platform: NodeJS.Platfo
   if (typeof manifest.dshDesktopInternalUpdate !== 'boolean') throw new Error('desktop update: invalid internal update flag')
   if (!manifest.dshDesktopInternalUpdate) return false
   if (platform !== 'win32' || !('dshDesktopProduct' in manifest) || manifest.dshDesktopProduct !== 'jingwork') {
-    throw new Error('desktop update: internal updates require a JingWork Windows installer')
+    throw new Error('desktop update: internal updates require a 小竞同学 Windows installer')
   }
   return true
 }

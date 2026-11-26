@@ -23,3 +23,21 @@ export const onboardingArtworkZh: { [K in keyof typeof onboardingArtworkEn]: K e
   activity: '用量概览',
   sampleBalance: '¥188.00',
 }
+
+/** English fallback copy for the ja interface. */
+export const onboardingArtworkJa = { ...onboardingArtworkEn }
+
+/** English fallback copy for the es interface. */
+export const onboardingArtworkEs = { ...onboardingArtworkEn }
+
+/** English fallback copy for the fr interface. */
+export const onboardingArtworkFr = { ...onboardingArtworkEn }
+
+/** English fallback copy for the de interface. */
+export const onboardingArtworkDe = { ...onboardingArtworkEn }
+
+/** English fallback copy for the ru interface. */
+export const onboardingArtworkRu = { ...onboardingArtworkEn }
+
+/** English fallback copy for the pt interface. */
+export const onboardingArtworkPt = { ...onboardingArtworkEn }

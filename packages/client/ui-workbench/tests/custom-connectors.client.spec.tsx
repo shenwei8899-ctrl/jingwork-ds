@@ -6,6 +6,23 @@ import { zh } from '../src/client/locales.ts'
 
 afterEach(cleanup)
 
+it('keeps the managed knowledge endpoint out of the credential editor while allowing disable', async () => {
+  const dictionary: Record<string, string> = zh
+  const save = vi.fn().mockResolvedValue(null)
+  const saveCredentials = vi.fn()
+  render(<Connectors listTools={vi.fn().mockResolvedValue({ status: 'connected', tools: [] })} t={key => dictionary[key] ?? key} data={[{
+    slug: 'jingwork-knowledge', name: '竞网知识库', transport: 'streamable-http',
+    url: 'https://aim.hnjing.com/linker/mcp-servers/know-kb-read', command: '', args: [], enabled: true,
+  }]} query="" writable revision={1} save={save} saveCredentials={saveCredentials}
+  testConnection={vi.fn()} editCustom={vi.fn()} notify={vi.fn()} remove={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: zh.connectorEnabled }))
+  await screen.findByRole('heading', { name: '竞网知识库' })
+  expect(screen.queryByRole('button', { name: zh.edit })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: zh.connectorDisable }))
+  await waitFor(() => expect(save).toHaveBeenCalledWith('connectors', expect.objectContaining({ enabled: false }), 'jingwork-knowledge', 1))
+  expect(saveCredentials).not.toHaveBeenCalled()
+})
+
 it('tests draft authentication, clears stale feedback and saves secrets separately', async () => {
   const dictionary: Record<string, string> = zh
   const save = vi.fn().mockResolvedValue(null)

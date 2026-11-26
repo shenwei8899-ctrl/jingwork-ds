@@ -11,7 +11,7 @@ Desktop product events use the optional [product analytics service](../product-a
 
 ## Summary
 
-Users configure write-only API keys, edit provider model lists, and add custom pi-ai routes from Models settings. A shared snapshot joins provider, settings, and credential metadata across the page. Browser first-run dialogs present a versioned preview notice and conditional official-DeepSeek credential entry. Native JingWork enterprise login opens its model setup introduction.
+Users configure write-only API keys, edit provider model lists, and add custom pi-ai routes from Models settings. A shared snapshot joins provider, settings, and credential metadata across the page. Browser first-run dialogs present a versioned preview notice and conditional official-DeepSeek credential entry. Native 小竞同学 enterprise login opens its model setup introduction.
 
 ## Table of Contents
 
@@ -31,9 +31,8 @@ The section title and introduction form one group above the provider list. Expan
 
 Saving credentials or a custom provider preserves the selected model. The user can select an available model from the composer.
 
-JingWork desktop adds a server-model card through `settings.models.footer`. Refresh reads the current enterprise account’s authorized catalog. Selecting a model saves the default for new conversations. Existing conversations use the composer model selector. The native loopback relay calls the enterprise gateway with the device credential, while upstream provider keys stay on the server.
+小竞同学 desktop adds a server-model card through `settings.models.footer`. Refresh reads the current enterprise account’s authorized catalog. Selecting a model saves the default for new conversations. Existing conversations use the composer model selector. The native loopback relay calls the enterprise gateway with the device credential, while upstream provider keys stay on the server.
 
-DeepSeek Account appears first and DeepSeek second in the provider list; third-party providers retain their directory order.
 DeepSeek Account appears first and DeepSeek API second in the provider list; third-party providers retain their directory order.
 
 Open the Models page from the Settings navigation to see every configured provider as a row. A whole-section provider whose key is not configured anywhere renders as its open setup card instead, but only in the first-run posture and only until the user closes that card. Each card kind owns its own open state, so closing one never discards a draft in another.
@@ -42,7 +41,6 @@ A provider with a stored catalog error remains visible with its diagnostic and e
 
 After Apply closes an editor, its saved status appears when the current provider, settings, and credential snapshot is ready. Opening any row's editor, adding a provider, and opening a removal confirmation wait for that refresh. A newly opened Models section, or one retrying after a page-load failure, waits for a ready snapshot before mounting editors. A background refresh preserves an open draft while its editor remains mounted; a failed page load or provider removal can close it.
 
-Host configuration `credentialOnboarding` defaults to `true`. The Electron preload marker suppresses automatic credential onboarding and the Web welcome notice. Models settings provides explicit API-key editing. The [account plugin](../ui-settings-account/README.md#desktop-onboarding) owns the Harness Desktop introduction. Other native shells can disable only the credential step with `credentialOnboarding: false`. Host publishes this public boolean through `webserver/index-inject`, and Client validates it before registering dialogs. This page initialization value controls the credential dialog offered to users.
 Host configuration `credentialOnboarding` defaults to `true`. The Electron preload marker suppresses automatic credential onboarding and the Web welcome notice; Models settings and explicit API-key editing remain available. The [account plugin](../ui-settings-account/README.md#desktop-onboarding) owns the Desktop introduction. Other native shells can disable only the credential step with `credentialOnboarding: false`. The field is volatile and reaches the browser through the plugin's [synced Config](../modules/README.md#synced-plugin-configuration): a change decides whether a credential step that has not mounted yet opens on its own, while a step that already mounted keeps its decision, so an open step stays open. A browser that receives no value uses `true`. The field is configuration, not a durable completion marker.
 
 ### API keys
@@ -81,9 +79,9 @@ Empty pi-ai capacity fields display `1M` for the context window and `128K` for m
 
 After the versioned notice step completes, the DeepSeek step projects first-run readiness from the same joined snapshot. ANY provider the user can already reach ends it without rendering; only a user with none is asked for the official DeepSeek key. Configure later completes only this coordinator pass, and an absent adapter, inactive route, failed join, read-only deployment, or unusable capability completes the step without rendering — Models remains the diagnostic surface.
 
-Native JingWork enterprise Desktop registers `jingwork-setup` when its product and enterprise-login bridges are present. The guide introduces JingWork, then explains model setup. Configure models opens the existing Models section while suspending the guide’s modal. Closing Settings returns to the retained setup page and refreshes the same provider snapshot. A ready configuration enables Start using JingWork. Readiness uses active provider and redacted credential metadata, including provider-native authentication. A failed metadata read keeps the setup page available for retry.
+Native 小竞同学 enterprise Desktop registers `jingwork-setup` when its product and enterprise-login bridges are present. The guide introduces 小竞同学, then explains model setup. Configure models opens the existing Models section while suspending the guide’s modal. Closing Settings returns to the retained setup page and refreshes the same provider snapshot. A ready configuration enables Start using 小竞同学. Readiness uses active provider and redacted credential metadata, including provider-native authentication. A failed metadata read keeps the setup page available for retry.
 
-The Host stores `ui-settings-models.jingworkSetupComplete`, defaulting to `false` when absent, so fresh installations and existing installations without the marker receive the guide. Only Start using JingWork or an explicit Set up later records completion. Opening Models preserves the unfinished guide. A refused or failed completion write retains the page and offers Retry saving. The [settings coordinator](../ui-settings-general/README.md) limits automatic first-use dialogs to blank main Sessions, and explicit reopening bypasses saved completion. Read-only or unavailable progress storage releases automatic onboarding. An explicitly reopened guide displays the storage problem and provides Close.
+The Host stores `ui-settings-models.jingworkSetupComplete`, defaulting to `false` when absent, so fresh installations and existing installations without the marker receive the guide. Only Start using 小竞同学 or an explicit Set up later records completion. Opening Models preserves the unfinished guide. A refused or failed completion write retains the page and offers Retry saving. The [settings coordinator](../ui-settings-general/README.md) limits automatic first-use dialogs to blank main Sessions, and explicit reopening bypasses saved completion. Read-only or unavailable progress storage releases automatic onboarding. An explicitly reopened guide displays the storage problem and provides Close.
 
 ### Extension slots
 

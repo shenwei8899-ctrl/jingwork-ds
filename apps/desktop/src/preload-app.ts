@@ -1,4 +1,5 @@
 import type { FileSaveResult } from '@deepseek-ai/dsh-client-ui-file-actions/types'
+import type { JingworkSkill } from './jingwork-auth.ts'
 /** Origin-scoped boot, native directory selection, host paths of picked files, and update presentation with native confirmation actions. */
 
 import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
@@ -109,10 +110,11 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
       >,
       openAgent: (id: string) => ipcRenderer.invoke(DESKTOP_IPC.jingworkOpenAgent, id) as Promise<string>,
       skills: () => ipcRenderer.invoke(DESKTOP_IPC.jingworkSkills),
-      submitSkill: (skill: { slug: string; name: string; description: string; content: string }) =>
+      submitSkill: (skill: JingworkSkill) =>
         ipcRenderer.invoke(DESKTOP_IPC.jingworkSubmitSkill, skill) as Promise<string>,
       downloadSkill: (id: string) => ipcRenderer.invoke(DESKTOP_IPC.jingworkDownloadSkill, id),
       name: () => ipcRenderer.invoke(DESKTOP_IPC.jingworkAccount) as Promise<string | null>,
+      defaultKey: () => ipcRenderer.invoke(DESKTOP_IPC.jingworkDefaultKey) as Promise<string>,
       subscribe: (listener: () => void) => {
         const handle = (): void => { listener() }
         ipcRenderer.on(DESKTOP_IPC.enterWorkspace, handle)

@@ -50,7 +50,7 @@ export function configureDesktopProductIdentity(
   const home = join(homeDirectory, '.jingwork')
   const agents = join(home, 'agents')
   for (const directory of [userData, home, agents]) mkdirSync(directory, { recursive: true, mode: 0o700 })
-  application.setName('JingWork')
+  application.setName('小竞同学')
   application.setPath('userData', userData)
   application.setPath('sessionData', userData)
   environment.DSH_HOME = home

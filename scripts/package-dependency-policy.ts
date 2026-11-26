@@ -77,7 +77,7 @@ const SAFE_HOST_DEPENDENCY_EXPORTS = {
 /** Runtime exports that require every consumer to resolve the provider's shared peer instance. */
 const PEER_REQUIRED_HOST_EXPORTS = {
   // Built-in connectors use the installed credential provider and MCP plugin implementation.
-  '@deepseek-ai/dsh-credentials': ['credentialRef'],
+  '@deepseek-ai/dsh-credentials': ['credentialKey', 'credentialRef'],
   '@deepseek-ai/dsh-mcp-client': ['apply', 'Config', 'inject', 'name'],
   // Agent notifications must use the installed Agent and scope dispatch implementation.
   '@deepseek-ai/dsh-agent': ['emitAgentEvent'],
@@ -92,8 +92,6 @@ const PEER_REQUIRED_HOST_EXPORTS = {
   '@deepseek-ai/dsh-user-questions': ['UserQuestionError'],
   // The tool registry and every subclass rely on `instanceof` against one HarnessError class.
   '@deepseek-ai/dsh-error': ['HarnessError'],
-  // The Remote plugin uses the injected credential service; its key helper follows that peer.
-  '@deepseek-ai/dsh-credentials': ['credentialKey'],
   // `instanceof` checks need the translator's own class instance.
   '@deepseek-ai/dsh-experimental-translator': ['TranslationError'],
   // Stateless; a safe classification would turn the forge panel's forge and worktree peers into dependencies.

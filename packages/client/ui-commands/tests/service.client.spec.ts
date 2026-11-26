@@ -410,6 +410,21 @@ describe('candidates', () => {
       expect(rows[8]).toEqual({ name: 'deploy', description: 'third-party command', section: 'command:section.commands' })
     })
 
+    it('places client Add contributions above Commands once and keeps query results unsectioned', async () => {
+      const { command, source } = await bench({ commands: () => Promise.resolve({ commands: SHIPPED }) })
+      command.register({ ...fileContribution(), section: 'add' })
+      command.register({ ...fileContribution(), name: 'skills', section: 'add' })
+      command.register({ ...modelContribution(), section: 'add' })
+      const rows = await source.candidates(proj('s1'), req(''))
+      expect(rows.filter(row => row.section === 'command:section.add').map(row => row.name))
+        .toEqual(['file', 'goal', 'plan', 'feedback', 'skills', 'model'])
+      expect(rows.filter(row => row.name === 'file')).toHaveLength(1)
+      expect(rows.filter(row => row.name === 'model')).toHaveLength(1)
+      expect((await source.candidates(proj('s1'), req('skills')))[0])
+        .toMatchObject({ name: 'skills' })
+      expect((await source.candidates(proj('s1'), req('skills')))[0]?.section).toBeUndefined()
+    })
+
     it('a same-name override keeps its own presentation even when it copies the first-party description', async () => {
       const commands: CommandDescriptor[] = [{ name: 'goal', description: en['description.goal'], input: { hint: 'x' } }]
       const { source } = await bench({ commands: () => Promise.resolve({ commands }) })

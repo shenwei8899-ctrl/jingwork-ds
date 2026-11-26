@@ -31,6 +31,51 @@ async function persist(context: Awaited<ReturnType<typeof fixture>>) {
   return join(directory, file)
 }
 
+it('reads the user default key transiently and supplies the managed MCP headers through the private relay', async () => {
+  const context = await fixture()
+  const path = await persist(context)
+  const before = await readFile(path)
+  const key = `aimkey_${'a'.repeat(64)}`
+  context.send.mockResolvedValueOnce(Response.json({ key, authorization: 'fixture-mcp' }))
+  expect(await context.auth.defaultKey()).toEqual({ key, authorization: 'fixture-mcp' })
+  expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/auth/iam/default-key')
+  expect(context.send.mock.calls.at(-1)?.[1]?.method).toBe('POST')
+  expect(await readFile(path)).toEqual(before)
+  const relay = await startJingworkKnowledge(context.auth, 1000)
+  onTestFinished(() => relay.dispose())
+  const address = relay.environment.DSH_KNOWLEDGE_URL + '/connector-headers'
+  expect((await fetch(address)).status).toBe(401)
+  context.send.mockResolvedValueOnce(Response.json({ key, authorization: 'fixture-mcp' }))
+  const response = await fetch(address, { headers: { Authorization: `Bearer ${relay.environment.DSH_KNOWLEDGE_TOKEN}` } })
+  expect(response.headers.get('cache-control')).toBe('no-store')
+  expect(await response.json()).toEqual({ Authorization: 'Bearer fixture-mcp', 'X-Linker-Api-Key': key })
+  context.send.mockResolvedValueOnce(Response.json({ key: 'yxkey_wrong', authorization: 'fixture' }))
+  await expect(context.auth.defaultKey()).rejects.toThrow('Invalid enterprise default key response')
+  context.send.mockResolvedValueOnce(new Response(null, { status: 403 }))
+  await expect(context.auth.defaultKey()).rejects.toThrow('service is unavailable')
+  context.send.mockResolvedValueOnce(Response.json({ ok: true }))
+  await context.auth.signOut()
+  await expect(context.auth.defaultKey()).rejects.toThrow('login is required')
+})
+
+it('relays published Skill metadata and complete downloads through the signed-in native account', async () => {
+  const context = await fixture()
+  await persist(context)
+  const relay = await startJingworkKnowledge(context.auth, 1000)
+  onTestFinished(() => relay.dispose())
+  const headers = { Authorization: `Bearer ${relay.environment.DSH_KNOWLEDGE_TOKEN}` }
+  context.send.mockResolvedValueOnce(Response.json({ data: [{ id: 'published-version', slug: 'approved-example', name: 'Approved example', description: 'Approved description' }] }))
+  const catalog = await fetch(relay.environment.DSH_KNOWLEDGE_URL + '/skills', { headers })
+  expect(await catalog.json()).toEqual([{ id: 'published-version', slug: 'approved-example', name: 'Approved example', description: 'Approved description' }])
+  const skill = { slug: 'approved-example', name: 'Approved example', description: 'Approved description', content: 'Use this approved Skill.' }
+  context.send.mockResolvedValueOnce(Response.json({ data: skill }))
+  const download = await fetch(relay.environment.DSH_KNOWLEDGE_URL + '/skills/download?id=published-version', { headers })
+  expect(await download.json()).toEqual(skill)
+  expect(download.headers.get('cache-control')).toBe('no-store')
+  expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/skills/distributed/published-version?include_packages=true')
+  expect((await fetch(relay.environment.DSH_KNOWLEDGE_URL + '/skills')).status).toBe(401)
+})
+
 it('submits and downloads skills with native credentials and checks current publication', async () => {
   const context = await fixture()
   await persist(context)
@@ -40,7 +85,8 @@ it('submits and downloads skills with native credentials and checks current publ
   expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/skills/submissions')
   const init = context.send.mock.calls.at(-1)?.[1]
   expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${granted.secret}`)
-  expect(JSON.parse(String(init?.body))).toEqual(skill)
+  if (typeof init?.body !== 'string') throw new Error('Expected JSON submission text')
+  expect(JSON.parse(init.body)).toEqual(skill)
   context.send.mockResolvedValueOnce(Response.json({ data: [{ id: 'version-1', ...skill }] }))
   expect(await context.auth.skills()).toEqual([{ id: 'version-1', slug: skill.slug, name: skill.name, description: skill.description }])
   context.send.mockResolvedValueOnce(Response.json({ data: skill }))
@@ -49,7 +95,25 @@ it('submits and downloads skills with native credentials and checks current publ
   await expect(context.auth.downloadSkill('version-1')).rejects.toThrow('unavailable')
   const calls = context.send.mock.calls.length
   await expect(context.auth.submitSkill({ ...skill, content: ' ' })).rejects.toThrow('Invalid')
+  await expect(context.auth.submitSkill({ ...skill, package: { frontmatter: 'name: meeting', files: [{ path: 'bad', data: 123 }] } })).rejects.toThrow('Invalid')
   expect(context.send.mock.calls.length).toBe(calls)
+})
+
+it('submits complete resources through the package endpoint and requires package acknowledgement', async () => {
+  const context = await fixture()
+  await persist(context)
+  const skill = { slug: 'meeting-notes', name: 'Meeting notes', description: 'Summarize meetings', content: 'Read references/example.md.',
+    package: { frontmatter: 'name: meeting-notes\ndescription: Summarize meetings', files: [{ path: 'references/example.md', data: 'AP8qAQ==' }] } }
+  context.send.mockResolvedValueOnce(Response.json({ data: { status: 'pending', format: 'package' } }))
+  expect(await context.auth.submitSkill(skill)).toBe('pending')
+  const call = context.send.mock.calls.at(-1)
+  expect(call?.[0]).toBe(origin + '/api/skills/package-submissions')
+  expect(call?.[1]?.body).toBe(JSON.stringify(skill))
+  context.send.mockResolvedValueOnce(Response.json({ data: skill }))
+  expect(await context.auth.downloadSkill('package-version')).toEqual(skill)
+  expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/skills/distributed/package-version?include_packages=true')
+  context.send.mockResolvedValueOnce(Response.json({ data: { status: 'pending' } }))
+  await expect(context.auth.submitSkill(skill)).rejects.toThrow('preserve the complete skill package')
 })
 
 it.each(['https://example.com/unsafe%2fpath', 'https://user:secret@example.com', 'http://example.com', 'file:///tmp/a',
@@ -69,7 +133,7 @@ it('opens the original login page with only the public verification code in its 
   expect(url.searchParams.get('redirect')).toBe('/auth/cli/authorize?user_code=ABCD-EFGH')
   expect(attempt.url).not.toContain(issued.device_code)
   expect(send.mock.calls[0]![1]).toMatchObject({ redirect: 'error', credentials: 'omit' })
-  expect(send.mock.calls[0]![1]?.body).toBe(JSON.stringify({ key_name: 'JingWork' }))
+  expect(send.mock.calls[0]![1]?.body).toBe(JSON.stringify({ key_name: '小竞同学' }))
 })
 it.each(['https://other.example/auth/cli/authorize', '/other-path'])('refuses a foreign verification address %s', async (path) => {
   const { auth, send, signal } = await fixture()

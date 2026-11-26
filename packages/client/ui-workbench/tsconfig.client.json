@@ -67,6 +67,9 @@
       "path": "../ui-conversation/tsconfig.client.json"
     },
     {
+      "path": "../ui-commands"
+    },
+    {
       "path": "../ui-deliverables/tsconfig.client.json"
     },
     {
@@ -80,6 +83,12 @@
     },
     {
       "path": "../../util/brand"
+    },
+    {
+      "path": "../../util/error"
+    },
+    {
+      "path": "../../util/text-search"
     }
   ],
   "include": [
@@ -89,6 +98,8 @@
     "src/expert.ts",
     "src/validation.ts",
     "src/agent-options.ts",
-    "src/connector-catalog.ts"
+    "src/connector-catalog.ts",
+    "src/skill-package.ts",
+    "src/skill-archive.ts"
   ]
 }

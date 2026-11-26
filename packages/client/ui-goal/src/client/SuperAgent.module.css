@@ -32,6 +32,7 @@
   padding: 10px 12px;
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-specific-menu);
+  backdrop-filter: var(--dsw-menu-backdrop-filter);
   box-shadow: var(--dsw-elevation-panel);
   color: var(--dsw-alias-label-primary);
   font-size: 13px;

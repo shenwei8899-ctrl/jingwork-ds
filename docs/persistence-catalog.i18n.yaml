@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: a5e91bcbdc3b8b2d
-  zh: dbbd3e93e8c49a16
+  en: c756c85ba3bcc303
+  zh: 63480128b8dda0df
 /session-persistence-event-catalog/event-envelope:
   en: ad543efedf4f0719
   zh: efbd331937078535
@@ -221,6 +221,12 @@
 /session-persistence-event-catalog/events/subagent/subagent-model-selection-policy-log-only:
   en: e729cc36ac2c61cb
   zh: d03c762ebe33c68a
+/session-persistence-event-catalog/events/super-agent:
+  en: 41c53c3be61589a0
+  zh: 41c53c3be61589a0
+/session-persistence-event-catalog/events/super-agent/super-agent-start-log-only:
+  en: 885e5c5b3dc9c82e
+  zh: 526c045a6c0c4a5e
 /session-persistence-event-catalog/events/system:
   en: 8cac41d2fb575975
   zh: 8cac41d2fb575975
@@ -828,8 +834,11 @@
   en: 25ccd80df944ac00
   zh: 25ccd80df944ac00
 /session-persistence-event-catalog/resolved-persistence-types/success:
-  en: 801923015f7dc7e4
-  zh: 801923015f7dc7e4
+  en: e1663828d007e31c
+  zh: e1663828d007e31c
+/session-persistence-event-catalog/resolved-persistence-types/super-agent-start:
+  en: 7097f8a931fc6550
+  zh: 7097f8a931fc6550
 /session-persistence-event-catalog/resolved-persistence-types/system:
   en: 62c9262fb0fe60b2
   zh: 62c9262fb0fe60b2
@@ -1590,8 +1599,11 @@
   en: 7dddcbc923491531
   zh: bbdaea7d433b6fda
 /session-persistence-event-catalog/resolved-persistence-types/failure-kind-error:
-  en: 4cb1c48095df98dc
-  zh: 5a03e44761af559e
+  en: f1d04a428b296c62
+  zh: 82051fca5bc9c989
+/session-persistence-event-catalog/resolved-persistence-types/goalid-objective:
+  en: 6f4db9fea2e131d1
+  zh: 47b5f85a2c91934d
 /session-persistence-event-catalog/resolved-persistence-types/header-reason-startsseries:
   en: 724ab704fc5316d0
   zh: 04d9c7c611e45521
@@ -2199,8 +2211,11 @@
   en: 2adab4361a5b558d
   zh: 7f2a8da669f9e117
 /session-persistence-event-catalog/resolved-persistence-types/type-subagent-model-selection-policy:
-  en: a855fb4ac71a9bb1
-  zh: 19ea03f91f01d8cf
+  en: 5a59a2c8af7910ed
+  zh: ae63b1064aea9a11
+/session-persistence-event-catalog/resolved-persistence-types/type-super-agent-start:
+  en: 9bb2656570339bc0
+  zh: d3312dd09c5692cd
 /session-persistence-event-catalog/resolved-persistence-types/type-system-message:
   en: 7ccb329e6cac5333
   zh: 212eea52a06b42ee

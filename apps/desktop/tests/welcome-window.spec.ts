@@ -50,9 +50,9 @@ const operations = {
 }
 
 describe('desktop welcome window', () => {
-  it('passes the independent JingWork identity to its native welcome renderer', () => {
+  it('passes the independent 小竞同学 identity to its native welcome renderer', () => {
     const options = welcomeWindowOptions('darwin', resolveDesktopLocale('zh-CN'), 'jingwork')
-    expect(options.title).toBe('JingWork')
+    expect(options.title).toBe('小竞同学')
     expect(options.webPreferences?.additionalArguments).toEqual(['--dsh-welcome-locale=zh-CN', '--dsh-desktop-product=jingwork'])
   })
 

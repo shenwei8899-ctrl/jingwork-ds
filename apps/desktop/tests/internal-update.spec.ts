@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveDesktopAutoUpdateConfig, resolveDesktopInternalUpdate } from '../scripts/desktop-auto-update-environment.mjs'
+import { resolveDesktopAutoUpdateConfig, resolveDesktopInternalUpdate } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths } from '../scripts/desktop-build-paths.mjs'
 import { localWindowsPackageEnvironment, validateDesktopPackageEnvironment } from '../scripts/desktop-package-environment.mjs'
 import { createElectronBuilderConfig } from '../scripts/electron-builder-config.mjs'

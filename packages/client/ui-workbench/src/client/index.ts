@@ -13,7 +13,7 @@ import {
   LibraryIcon,
   type WorkbenchFace,
 } from './page.tsx'
-import { JingworkBrandMark, JingworkBrandName } from './Brand.tsx'
+import { JingworkBrandMark, JingworkBrandName, JingworkSidebarLogo, JingworkWelcomeVideo } from './Brand.tsx'
 import { AgentHome } from './AgentHome.tsx'
 import { AssistantsPage } from './assistants.tsx'
 import { AssistantsFactory, LibraryFactory, ResourcesFactory } from './factories.tsx'
@@ -22,9 +22,10 @@ import { AssistantNotice, createAssistantNoticeStore } from './assistant-notice.
 import { PreviewNavigation, type PreviewFace } from './preview-navigation.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { connectorCredentialRef } from '../connector-catalog.ts'
+import { registerSessionResources } from './session-resources.ts'
 import { WorkbenchController } from './controller.ts'
 import type { ServerSkillId, WorkbenchSkill } from '../types.ts'
-import { zh, en, type WorkbenchKey } from './locales.ts'
+import { zh, en, ja, es, fr, de, ru, pt, type WorkbenchKey } from './locales.ts'
 
 type WorkbenchFactoryDefinition = {
   scope: 'root'
@@ -72,7 +73,7 @@ export const inject = [
  */
 export async function apply(ctx: Context): Promise<void> {
   ctx.effect(
-    () => ctx.locale.register('workbench', { zh, en, ja: en, es: en, fr: en, de: en, ru: en, pt: en }),
+    () => ctx.locale.register('workbench', { zh, en, ja, es, fr, de, ru, pt }),
     'workbench: dictionaries',
   )
   ctx.slots.inject('sidebar.brand.mark', () =>
@@ -82,6 +83,13 @@ export async function apply(ctx: Context): Promise<void> {
     }))
   ctx.slots.inject('conversation.hero.brand.mark', () =>
     ctx.slots.register({ name: 'conversation.hero.brand.mark' }, JingworkBrandMark))
+  ctx.slots.inject('conversation.hero.media', () =>
+    ctx.slots.register({ name: 'conversation.hero.media' }, JingworkWelcomeVideo))
+  if ('dshDesktop' in globalThis) {
+    ctx.slots.inject('sidebar.brand.identity', () => ctx.slots.register({
+      name: 'sidebar.brand.identity', locale: 'workbench',
+    }, JingworkSidebarLogo))
+  }
   const unmount = await ctx.remote.$mount(workbenchRemote)
   ctx.effect(() => unmount, 'workbench: connector Remote')
   ctx.inject(['remote.workbenchConnectors'], registerWorkbench)
@@ -150,6 +158,7 @@ function registerWorkbench(ctx: Context): void {
       AssistantNotice,
     ),
   )
+  ctx.inject(['commandUi', 'remote.skills'], registerSessionResources)
   const t = ctx.locale.bind('workbench')
   const face = (page: WorkbenchFace['page']): WorkbenchFace => ({
     page,
@@ -166,6 +175,7 @@ function registerWorkbench(ctx: Context): void {
           return 'skillSubmitError'
         }
       },
+      downloadServerSkill: (id: ServerSkillId) => jingwork.downloadSkill(id),
       installServerSkill: async (id: ServerSkillId, revision: number | undefined) => {
         try {
           const skill = await jingwork.downloadSkill(id)
@@ -231,6 +241,7 @@ function registerWorkbench(ctx: Context): void {
       }
     },
     load: () => controller.load(),
+    refreshServerSkills: () => controller.loadServerSkills(),
     loadLibrary: () => controller.loadLibrary(),
     save: async (...args) => {
       const result = await controller.save(...args)

@@ -215,6 +215,7 @@ const testPlugins = () => [
 ]
 
 export default defineConfig({
+  assetsInclude: ['**/*.zip'],
   plugins: testPlugins(),
   resolve: { alias: testingAliases },
   test: {
@@ -229,6 +230,7 @@ export default defineConfig({
     // Node stability; process-bound suites stay separate for inventory control.
     projects: [
       {
+        assetsInclude: ['**/*.zip'],
         plugins: testPlugins(),
         resolve: { alias: testingAliases },
         test: {
@@ -251,6 +253,7 @@ export default defineConfig({
         },
       },
       {
+        assetsInclude: ['**/*.zip'],
         plugins: testPlugins(),
         resolve: { alias: testingAliases },
         test: {

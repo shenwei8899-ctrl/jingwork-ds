@@ -66,7 +66,7 @@ export function createElectronBuilderConfig(
   }
   const jingwork = env.DSH_DESKTOP_PRODUCT === 'jingwork'
   if (jingwork && (!['darwin', 'win32'].includes(resolvedPlatform) || appId !== 'com.jingwork.desktop')) {
-    throw new Error('desktop package: JingWork requires macOS or Windows packaging with app ID com.jingwork.desktop')
+    throw new Error('desktop package: 小竞同学 requires macOS or Windows packaging with app ID com.jingwork.desktop')
   }
   const skipNotarization = env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION === '1'
   if (env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION !== undefined && !['0', '1'].includes(env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION)) {
@@ -117,17 +117,17 @@ export function createElectronBuilderConfig(
   const packaged = resolveDesktopBuildCommit(env)
   return {
     appId,
-    protocols: [{ name: jingwork ? 'JingWork' : 'DeepSeek Harness', schemes: [jingwork ? 'jingwork' : 'dsh'] }],
+    protocols: [{ name: jingwork ? '小竞同学' : 'DeepSeek Harness', schemes: [jingwork ? 'jingwork' : 'dsh'] }],
     extraMetadata: {
       dshDesktopAppId: appId,
-      ...(jingwork ? { dshDesktopProduct: 'jingwork', name: 'jingwork', productName: 'JingWork' } : {}),
+      ...(jingwork ? { dshDesktopProduct: 'jingwork', name: 'jingwork', productName: '小竞同学' } : {}),
       dshDesktopUpdateChannel: update?.channel ?? 'nightly',
       ...(internalUpdate ? { dshDesktopInternalUpdate: true } : {}),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
     },
-    productName: jingwork ? 'JingWork' : 'DeepSeek Harness',
+    productName: jingwork ? '小竞同学' : 'DeepSeek Harness',
     // The default copyright uses author.name; this line names the product instead.
     copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
@@ -182,7 +182,7 @@ export function createElectronBuilderConfig(
       // macOS matches the application locale against this bundle, not Electron Framework resources.
       extendInfo: {
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
-        NSMicrophoneUsageDescription: `${jingwork ? 'JingWork' : 'DeepSeek Harness'} uses your microphone to transcribe speech into message drafts.`,
+        NSMicrophoneUsageDescription: `${jingwork ? '小竞同学' : 'DeepSeek Harness'} uses your microphone to transcribe speech into message drafts.`,
       },
       // Ad-hoc signing keeps the modified Electron executable runnable without a Developer ID.
       identity: unsigned ? '-' : macOSSigning?.signingIdentity,
@@ -258,6 +258,7 @@ export function createElectronBuilderConfig(
       )
     },
     win: {
+      ...(jingwork ? { executableName: 'JingWork' } : {}),
       icon: fileURLToPath(new URL(jingwork ? '../resources/icon-jingwork.png' : '../resources/icon-windows.png', import.meta.url)),
       forceCodeSigning: !unsigned,
       ...(internalUpdate ? { verifyUpdateCodeSignature: false } : {}),

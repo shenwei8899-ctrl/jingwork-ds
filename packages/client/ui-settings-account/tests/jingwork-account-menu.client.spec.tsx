@@ -29,7 +29,7 @@ it.each([en, zh])('shows permanent settings, models, guide and sign-out entries'
   fireEvent.click(screen.getByRole('button', { name: copy.menu }))
   const menu = screen.getByRole('menu')
   expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual([
-    `${copy.settings}⌘,`, copy.modelSettings, copy.usageGuide, copy.signOut,
+    `${copy.settings}⌘,`, copy.modelSettings, copy.usageGuide, copy.enterpriseSignOut,
   ])
   const settings = within(menu).getByRole('menuitem', { name: copy.settings })
   expect(settings.getAttribute('aria-keyshortcuts')).toBe('Meta+,')
@@ -58,7 +58,7 @@ for (const copy of [en, zh]) {
   }
 }
 
-it.each([en, zh])('keeps Models available in Harness opt-in auth while omitting the JingWork guide', (copy) => {
+it.each([en, zh])('keeps Models available in Harness opt-in auth while omitting the 小竞同学 guide', (copy) => {
   const { props } = mount(copy, { guideAvailable: false })
   fireEvent.click(screen.getByRole('button', { name: copy.menu }))
   expect(screen.queryByRole('menuitem', { name: copy.usageGuide })).toBeNull()
@@ -81,15 +81,15 @@ it('disables repeated sign-out while the native operation is pending', async () 
   const { props } = mount(en, { signOut })
   try {
     fireEvent.click(screen.getByRole('button', { name: en.menu }))
-    fireEvent.click(screen.getByRole('menuitem', { name: en.signOut }))
+    fireEvent.click(screen.getByRole('menuitem', { name: en.enterpriseSignOut }))
     expect(signOut).toHaveBeenCalledOnce()
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: en.menu }))
-    expect(screen.getByRole('menuitem', { name: en.signOut }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('menuitem', { name: en.enterpriseSignOut }).hasAttribute('disabled')).toBe(true)
   } finally {
     await act(async () => { pending.resolve(undefined) })
   }
-  expect(screen.getByRole('menuitem', { name: en.signOut }).hasAttribute('disabled')).toBe(false)
+  expect(screen.getByRole('menuitem', { name: en.enterpriseSignOut }).hasAttribute('disabled')).toBe(false)
   expect(props.openSettings).not.toHaveBeenCalled()
   expect(props.openSection).not.toHaveBeenCalled()
   expect(props.openOnboarding).not.toHaveBeenCalled()
@@ -98,7 +98,7 @@ it('disables repeated sign-out while the native operation is pending', async () 
 it('reports a failed native sign-out through the existing account feedback', async () => {
   mount(zh, { signOut: vi.fn(async () => { throw new Error('native sign-out failed') }) })
   fireEvent.click(screen.getByRole('button', { name: zh.menu }))
-  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: zh.signOut })) })
-  expect(screen.getByText(zh.failed)).toBeTruthy()
+  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: zh.enterpriseSignOut })) })
+  expect(screen.getByText(zh.enterpriseSignOutFailed)).toBeTruthy()
   expect(screen.queryByRole('menu')).toBeNull()
 })

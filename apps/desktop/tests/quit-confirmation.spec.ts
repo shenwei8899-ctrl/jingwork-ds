@@ -44,7 +44,7 @@ describe('DesktopQuitConfirmation', () => {
     const f = setup('darwin', async () => ({ activeTasks: true, scheduledTasks: true }))
     expect(await f.confirmation.confirm()).toBe(true)
     expect(f.shown).toEqual([{
-      type: 'warning', title: 'DeepSeek Harness', message: '退出 DeepSeek Harness？',
+      type: 'warning', title: '小竞同学', message: '退出 小竞同学？',
       detail: '当前正在运行的任务将会中断，且应用关闭期间，定时任务不会运行',
       buttons: ['退出', '取消'], defaultId: 0, cancelId: 1, noLink: true,
     }])
@@ -55,17 +55,17 @@ describe('DesktopQuitConfirmation', () => {
     f.answer(1)
     expect(await f.confirmation.confirm()).toBe(false)
     expect(f.shown).toEqual([{
-      type: 'none', icon: f.icon, title: 'DeepSeek Harness', message: 'Quit DeepSeek Harness?',
+      type: 'none', icon: f.icon, title: '小竞同学', message: 'Quit 小竞同学?',
       detail: 'Scheduled tasks will not run while the app is closed.',
       buttons: ['Quit', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true,
     }])
   })
 
-  it.each(['zh-CN', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])('names JingWork in the %s quit dialog', async (language) => {
+  it.each(['zh-CN', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])('names 小竞同学 in the %s quit dialog', async (language) => {
     const f = setup('darwin', async () => ({ activeTasks: false, scheduledTasks: true }), language, 'jingwork')
     expect(await f.confirmation.confirm()).toBe(true)
-    expect(f.shown[0]?.title).toBe('JingWork')
-    expect(f.shown[0]?.message).toBe(resolveDesktopLocale(language).messages.quitTitle.replaceAll('DeepSeek Harness', 'JingWork'))
+    expect(f.shown[0]?.title).toBe('小竞同学')
+    expect(f.shown[0]?.message).toBe(resolveDesktopLocale(language).messages.quitTitle.replaceAll('DeepSeek Harness', '小竞同学'))
     expect(f.shown[0]?.message).not.toContain('DeepSeek Harness')
   })
 

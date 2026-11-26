@@ -4,8 +4,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { z } from 'zod'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
-import { connectorCredentialRef } from './connector-catalog.ts'
-import { withKnowledgeClient, parseKnowledgeCatalog } from './mcp-knowledge.ts'
+import { connectorCredentialRef, JINGWORK_KNOWLEDGE } from './connector-catalog.ts'
+import { withKnowledgeClient, parseKnowledgeCatalog, discoverKnowledgeTools, resolveKnowledgeTools } from './mcp-knowledge.ts'
 import { bearerHeaders, customConnectorHeaders } from './custom-connector.ts'
 
 /** Deployment-owned time limit for a connection test. */
@@ -36,6 +36,7 @@ export class ConnectorController extends TypertRemoteService {
    */
   @Remote
   async saveCredentials(slug: string, authorization: string, linkerApiKey: string): Promise<boolean> {
+    if (slug === JINGWORK_KNOWLEDGE.slug) return false
     const request = z.object({
       slug: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
       authorization: z.string().max(65536),
@@ -43,7 +44,7 @@ export class ConnectorController extends TypertRemoteService {
     }).safeParse({ slug, authorization, linkerApiKey })
     if (!request.success) return false
     try {
-      const headers = await customConnectorHeaders(this.ctx, slug)
+      const headers = await customConnectorHeaders(this.ctx, slug, '')
       if (authorization.trim()) Object.assign(headers, bearerHeaders(authorization))
       if (linkerApiKey.trim()) headers['X-Linker-Api-Key'] = linkerApiKey.trim()
       if (!headers.Authorization?.trim()) return false
@@ -76,15 +77,9 @@ export class ConnectorController extends TypertRemoteService {
     try {
       const combined = AbortSignal.any([this.lifetime.signal, ...(signal ? [signal] : [])])
       return await withKnowledgeClient(this.ctx, url, slug, this.config.timeoutMs, combined, async (client, abort) => {
-        const names = new Set<string>()
-        let cursor: string | undefined
-        do {
-          const page = await client.listTools({ cursor }, { signal: abort, timeout: this.config.timeoutMs })
-          for (const tool of page.tools) names.add(tool.name)
-          cursor = page.nextCursor
-        } while (cursor)
-        if (!names.has('know_list_kb') || !names.has('know_query_kb')) return { status: 'unsupported', bases: [] }
-        const result = await client.callTool({ name: 'know_list_kb', arguments: { include_stats: false } }, { signal: abort, timeout: this.config.timeoutMs })
+        const tools = await discoverKnowledgeTools(client, this.config.timeoutMs, abort)
+        if (tools.catalog === undefined || tools.query === undefined) return { status: 'unsupported', bases: [] }
+        const result = await client.callTool(tools.catalog, { signal: abort, timeout: this.config.timeoutMs })
         if (result.isError) return { status: 'upstream-error', bases: [] }
         return { status: 'ready', bases: parseKnowledgeCatalog(result) }
       })
@@ -132,7 +127,7 @@ export class ConnectorController extends TypertRemoteService {
     let connected = false
     const tools: { name: string; description: string }[] = []
     try {
-      const headers = slug ? await customConnectorHeaders(this.ctx, slug) : {}
+      const headers = slug ? await customConnectorHeaders(this.ctx, slug, url) : {}
       if (key.trim()) Object.assign(headers, bearerHeaders(key))
       if (linkerApiKey?.trim()) headers['X-Linker-Api-Key'] = linkerApiKey.trim()
       const transport = new StreamableHTTPClientTransport(new URL(url), {
@@ -147,8 +142,9 @@ export class ConnectorController extends TypertRemoteService {
           tools.push(...page.tools.map(tool => ({ name: tool.name, description: tool.description ?? '' })))
           cursor = page.nextCursor
         } while (cursor)
-        if (verifyKnowledge && tools.some(tool => tool.name === 'know_list_kb')) {
-          const result = await client.callTool({ name: 'know_list_kb', arguments: { include_stats: false } }, {
+        const knowledge = resolveKnowledgeTools(new Set(tools.map(tool => tool.name)))
+        if (verifyKnowledge && knowledge.catalog !== undefined) {
+          const result = await client.callTool(knowledge.catalog, {
             signal: combined, timeout: this.config.timeoutMs,
           })
           parseKnowledgeCatalog(result)

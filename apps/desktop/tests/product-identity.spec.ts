@@ -19,7 +19,7 @@ describe('Desktop product identity', () => {
       const application = { getPath: () => join(directory, 'app-data'), setPath: vi.fn(), setName: vi.fn() }
       configureDesktopProductIdentity(application, 'jingwork', environment, directory)
       expect(environment).toEqual({ DSH_HOME: join(directory, '.jingwork'), DSH_AGENTS_HOME: join(directory, '.jingwork/agents') })
-      expect(application.setName).toHaveBeenCalledWith('JingWork')
+      expect(application.setName).toHaveBeenCalledWith('小竞同学')
       expect(application.setPath.mock.calls).toEqual([
         ['userData', join(directory, 'app-data/JingWork')], ['sessionData', join(directory, 'app-data/JingWork')],
       ])

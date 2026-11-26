@@ -5,6 +5,33 @@ import { Context } from '@deepseek-ai/cordis'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { ConnectorController } from '../src/connector-controller.ts'
 import { bearerHeaders, customConnectorHeaders } from '../src/custom-connector.ts'
+import { JINGWORK_KNOWLEDGE } from '../src/connector-catalog.ts'
+
+it('resolves the managed connector from the active account and refuses another destination or persisted overrides', async () => {
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  onTestFinished(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
+  const resolve = vi.fn()
+  ctx.provide('credentials', { resolve } as never)
+  const key = `aimkey_${'c'.repeat(64)}`
+  const send = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ Authorization: 'Bearer fixture', 'X-Linker-Api-Key': key }))
+  vi.stubGlobal('fetch', send)
+  vi.stubEnv('DSH_KNOWLEDGE_URL', 'http://127.0.0.1:12345')
+  vi.stubEnv('DSH_KNOWLEDGE_TOKEN', 'private-relay-token')
+  vi.stubEnv('DSH_KNOWLEDGE_TIMEOUT_MS', '1000')
+  expect(await customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, JINGWORK_KNOWLEDGE.url))
+    .toEqual({ Authorization: 'Bearer fixture', 'X-Linker-Api-Key': key })
+  expect(send.mock.calls[0]?.[0]?.toString()).toBe('http://127.0.0.1:12345/connector-headers')
+  expect(resolve).not.toHaveBeenCalled()
+  await expect(customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, 'https://other.example/mcp')).rejects.toThrow('configured endpoint')
+  expect(send).toHaveBeenCalledTimes(1)
+  const controller = new ConnectorController(ctx, { timeoutMs: 1000 })
+  expect(await controller.saveCredentials(JINGWORK_KNOWLEDGE.slug, 'override', 'override')).toBe(false)
+  vi.stubEnv('DSH_KNOWLEDGE_URL', 'https://other.example')
+  await expect(customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, JINGWORK_KNOWLEDGE.url)).rejects.toThrow('loopback')
+  vi.stubEnv('DSH_KNOWLEDGE_URL', '')
+  await expect(customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, JINGWORK_KNOWLEDGE.url)).rejects.toThrow('sign-in')
+})
 
 it('negotiates MCP with a bearer key, rejects bad authentication and closes each test', async () => {
   const methods: string[] = []
@@ -70,7 +97,7 @@ it.each([
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   ctx.provide('credentials', { resolve: async () => ({ value: JSON.stringify(stored) }) } as never)
-  expect(await customConnectorHeaders(ctx, 'fixture')).toEqual(expected)
+  expect(await customConnectorHeaders(ctx, 'fixture', 'https://example.test/mcp')).toEqual(expected)
 })
 
 it('updates either header while retaining the other saved header', async () => {

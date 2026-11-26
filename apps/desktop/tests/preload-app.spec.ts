@@ -26,7 +26,7 @@ it.each(['harness', 'jingwork'] as const)('exposes the %s product independently 
   await import('../src/preload-app.ts')
   const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
   expect(api.product).toBe(product)
-  expect(api.productName).toBe(product === 'jingwork' ? 'JingWork' : 'DeepSeek Harness')
+  expect(api.productName).toBe('小竞同学')
   expect(electron.contextBridge.exposeInMainWorld.mock.calls.some(([name]) => name === 'dshJingwork')).toBe(false)
 })
 

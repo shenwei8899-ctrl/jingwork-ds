@@ -1,0 +1,4 @@
+- textbox "筛选选项":
+  - /placeholder: 搜索知识库名称或说明
+- listbox "/knowledge 匹配项":
+  - option "竞网产品知识库 竞网产品资料与常见问题" [selected]

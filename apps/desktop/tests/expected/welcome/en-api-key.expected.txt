@@ -1,7 +1,7 @@
-DeepSeek Harness
-DeepSeek Harness
+小竞同学
+小竞同学
 Add an API key to get started
-Configure official DeepSeek models to start using Harness
+Configure official DeepSeek models to start using 小竞同学
 Enter API key [password]
 Save and continue [disabled]
 Set up later

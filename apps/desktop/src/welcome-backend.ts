@@ -31,12 +31,16 @@ export interface DesktopWelcomeBackend {
    * @returns Ready Harness preset id.
    */
   prepareEnterprise(role: JingworkRole, timeoutMs: number): Promise<string>
-  /** Register enterprise models through the existing adapter settings and private credentials.
+  /** Register enterprise models and replace an unavailable default with the recommendation or first model.
    * @param catalog Account-authorized public directory.
    * @param connection Current process's private model relay.
-   * @returns The saved enterprise default, or null when the default uses a personal provider.
+   * @returns The saved enterprise default, or null for a personal default or an empty directory.
    */
   syncModels(catalog: JingworkModelCatalog, connection: { baseURL: string; token: string }): Promise<string | null>
+  /** Create the account-owned knowledge connector and general agent, preserving other resources and enabled preferences.
+   * @returns After the public endpoint metadata is committed; credentials remain transient.
+   */
+  syncKnowledgeConnector(): Promise<void>
   /** Save a previously synchronized enterprise model as the default for new sessions.
    * @param model Server-owned model identifier.
    */
@@ -151,6 +155,17 @@ export function connectDesktopWelcome(
       themePreference: themePreference(namespaces),
     }
   }
+  const setEnterpriseModel = async (model: string, expectedRevision?: number): Promise<void> => {
+    await invoke({ namespace: 'settings', method: 'mutate', args: {
+      ns: 'agent-default-model',
+      ...expectedRevision === undefined ? {} : { expectedRevision },
+      ops: [
+        { op: 'set', path: ['provider'], value: 'jingwork-enterprise' },
+        { op: 'set', path: ['model'], value: model },
+        { op: 'unset', path: ['reasoningEffort'] },
+      ],
+    } })
+  }
   return {
     account,
     conversationLogs: conversationLogSource(origin, invoke, () => Promise.resolve(cookie)),
@@ -192,6 +207,35 @@ export function connectDesktopWelcome(
       }
       throw new Error('Harness enterprise preset activation timed out')
     },
+    async syncKnowledgeConnector() {
+      const settings = await invoke({ namespace: 'settings', method: 'describe', args: {} })
+      if (!record(settings) || !Array.isArray(settings.namespaces)) throw new Error('Harness settings are unavailable')
+      const ns: unknown = settings.namespaces.find((item: unknown) => record(item) && item.ns === 'ui-workbench')
+      if (!record(ns) || !record(ns.value) || !Array.isArray(ns.value.connectors) || !Array.isArray(ns.value.experts)
+        || typeof ns.revision !== 'number') {
+        throw new Error('Harness connectors are unavailable')
+      }
+      const rows: unknown[] = ns.value.connectors
+      const previous = rows.find(row => record(row) && row.slug === 'jingwork-knowledge')
+      const connector = { slug: 'jingwork-knowledge', name: '竞网知识库', transport: 'streamable-http',
+        url: 'https://aim.hnjing.com/linker/mcp-servers/know-kb-read', command: '', args: [],
+        enabled: record(previous) && typeof previous.enabled === 'boolean' ? previous.enabled : true }
+      const experts: unknown[] = ns.value.experts
+      const previousAgent = experts.find(row => record(row) && row.slug === 'jingwork-general')
+      const agent = { slug: 'jingwork-general', category: 'builtin',
+        enabled: record(previousAgent) && typeof previousAgent.enabled === 'boolean' ? previousAgent.enabled : true,
+        name: '竞网通用智能体', description: '自动连接全部有权访问的竞网知识库，按需调用竞网技能库与已发布的共享技能',
+        instructions: '你是竞网通用智能体。通过已连接的竞网知识库 MCP 服务发现并检索当前用户有权访问的全部知识库，依据检索结果回答并注明来源。会话技能目录包含竞网内置技能与已发布的服务器共享技能；任务匹配技能时，先调用 skill 读取完整说明，再按需使用配套资源。不要声称拥有未获授权的知识库或尚未加载的技能，不要在回答或文件中披露认证凭据。',
+        knowledge: '', skills: [], connectors: ['jingwork-knowledge'] }
+      if (JSON.stringify(previous) === JSON.stringify(connector) && JSON.stringify(previousAgent) === JSON.stringify(agent)) return
+      await invoke({ namespace: 'settings', method: 'update', args: {
+        ns: 'ui-workbench', patch: {
+          connectors: [...rows.filter(row => !record(row) || row.slug !== connector.slug), connector],
+          experts: [...experts.filter(row => !record(row) || row.slug !== agent.slug), agent],
+        },
+        expectedRevision: ns.revision,
+      } })
+    },
     async syncModels(catalog, connection) {
       const settings = await invoke({ namespace: 'settings', method: 'describe', args: {} })
       if (!record(settings) || !Array.isArray(settings.namespaces)) throw new Error('Model settings are unavailable')
@@ -209,7 +253,7 @@ export function connectDesktopWelcome(
       } else {
         await invoke({ namespace: 'credentials', method: 'set', args: { ref: 'JINGWORK_ENTERPRISE_MODEL_TOKEN', value: connection.token } })
         const profile = {
-          displayName: 'JingWork', api: 'openai-completions', baseURL: connection.baseURL,
+          displayName: '小竞同学', api: 'openai-completions', baseURL: connection.baseURL,
           apiKeyEnv: 'JINGWORK_ENTERPRISE_MODEL_TOKEN',
           models: catalog.models.map(model => ({ id: model.id, name: model.name, input: model.input ?? ['text'] })),
         }
@@ -219,17 +263,26 @@ export function connectDesktopWelcome(
           } })
         }
       }
-      return record(defaults) && record(defaults.value) && defaults.value.provider === route
-        && typeof defaults.value.model === 'string' ? defaults.value.model : null
+      const first = catalog.models[0]
+      if (first === undefined) return null
+      if (!record(defaults) || !record(defaults.value) || typeof defaults.revision !== 'number'
+        || typeof defaults.value.provider !== 'string' || typeof defaults.value.model !== 'string') {
+        throw new Error('Default model settings are unavailable')
+      }
+      const saved = { provider: defaults.value.provider, model: defaults.value.model }
+      if (saved.provider === route && catalog.models.some(model => model.id === saved.model)) return saved.model
+      if (saved.provider !== route) {
+        const available = await invoke({ namespace: 'session', method: 'modelCatalog', args: {} })
+        if (!record(available) || !Array.isArray(available.groups)) throw new Error('Model directory is unavailable')
+        if (available.groups.some((group: unknown) => record(group) && group.id === saved.provider
+          && Array.isArray(group.models) && group.models.some((model: unknown) => record(model) && model.id === saved.model))) return null
+      }
+      const selected = catalog.models.find(model => model.id === catalog.defaultModel) ?? first
+      await setEnterpriseModel(selected.id, defaults.revision)
+      return selected.id
     },
     async setEnterpriseModel(model) {
-      await invoke({ namespace: 'settings', method: 'mutate', args: {
-        ns: 'agent-default-model', ops: [
-          { op: 'set', path: ['provider'], value: 'jingwork-enterprise' },
-          { op: 'set', path: ['model'], value: model },
-          { op: 'unset', path: ['reasoningEffort'] },
-        ],
-      } })
+      await setEnterpriseModel(model)
     },
     async analyticsEnabled() {
       const enabled = await invoke({ namespace: 'productAnalytics', method: 'enabled', args: {} }, AbortSignal.timeout(1000))

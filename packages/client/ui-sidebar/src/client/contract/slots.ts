@@ -41,6 +41,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * the shell's fish fallback without replacing the surrounding controls.
      */
     'sidebar.brand.mark': { kind: 'single'; scope: 'root'; owner: SidebarBrandMarkOwnerProps }
+    /** Complete expanded identity; empty uses the independent mark and name slots. */
+    'sidebar.brand.identity': { kind: 'single'; scope: 'root' }
     /**
      * Brand name rendered beside the expanded mark. Declared by this
      * package's `sidebar` entry; the shell supplies a generic text fallback.
@@ -270,6 +272,7 @@ export type SidebarRootInjected = {
 export type SidebarRootComponentProps =
   PropsRuntime<'sidebar'>
   & PropsRenderSlots<
+    | 'sidebar.brand.identity'
     | 'sidebar.brand.mark'
     | 'sidebar.brand.name'
     | 'sidebar.toggle.badge'

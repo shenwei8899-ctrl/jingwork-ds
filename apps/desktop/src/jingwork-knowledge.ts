@@ -1,15 +1,19 @@
-/** Private loopback retrieval relay. Backend credentials remain in the desktop credential owner. */
+/** Private knowledge and Skill relay. Backend credentials remain in the desktop credential owner. */
 import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { JingworkDesktopAuth } from './jingwork-auth.ts'
 
-/** Start a retrieval-only relay for the child Host.
+/** Start the account-bound relay for the child Host.
  * @param auth Current desktop identity, checked on every backend request.
  * @param timeoutMs Deployment request timeout.
  * @returns Private child environment and a disposer that closes active connections.
  */
 export async function startJingworkKnowledge(auth: JingworkDesktopAuth, timeoutMs: number): Promise<{
-  environment: Record<string, string>
+  environment: {
+    DSH_KNOWLEDGE_URL: string
+    DSH_KNOWLEDGE_TOKEN: string
+    DSH_KNOWLEDGE_TIMEOUT_MS: string
+  }
   dispose: () => Promise<void>
 }> {
   const token = randomBytes(32).toString('hex')
@@ -29,11 +33,24 @@ export async function startJingworkKnowledge(auth: JingworkDesktopAuth, timeoutM
     }
     const id = url.searchParams.get('id')
     const query = url.searchParams.get('query')
-    if (request.method !== 'GET' || url.pathname !== '/retrieve' || !id || !query || id.length > 256 || query.length > 8192) {
+    const headersOnly = request.method === 'GET' && url.pathname === '/connector-headers'
+    let operation: Promise<unknown>
+    if (request.method === 'GET' && url.pathname === '/skills') {
+      operation = auth.skills(abort.signal)
+    } else if (request.method === 'GET' && url.pathname === '/skills/download' && id && id.length <= 80) {
+      operation = auth.downloadSkill(id, abort.signal)
+    } else if (headersOnly) {
+      operation = auth.defaultKey(abort.signal).then(value => ({
+        Authorization: /^Bearer\s/i.test(value.authorization) ? value.authorization : `Bearer ${value.authorization}`,
+        'X-Linker-Api-Key': value.key,
+      }))
+    } else if (request.method === 'GET' && url.pathname === '/retrieve' && id && query && id.length <= 256 && query.length <= 8192) {
+      operation = auth.retrieveKnowledge(id, query, abort.signal)
+    } else {
       response.writeHead(400).end()
       return
     }
-    const task = auth.retrieveKnowledge(id, query, abort.signal).then((value) => {
+    const task = operation.then((value) => {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       response.end(JSON.stringify(value))
     }).catch((_error: unknown) => {
@@ -55,7 +72,7 @@ export async function startJingworkKnowledge(auth: JingworkDesktopAuth, timeoutM
     throw new Error('Knowledge relay did not bind a loopback port')
   }
   return {
-    environment: { DSH_KNOWLEDGE_URL: `http://127.0.0.1:${address.port}`, DSH_KNOWLEDGE_TOKEN: token },
+    environment: { DSH_KNOWLEDGE_URL: `http://127.0.0.1:${address.port}`, DSH_KNOWLEDGE_TOKEN: token, DSH_KNOWLEDGE_TIMEOUT_MS: String(timeoutMs) },
     dispose: async () => {
       abort.abort()
       server.closeAllConnections()

@@ -53,9 +53,10 @@ function realPackageNames(repoRoot: string): Set<string> {
  * characters only, so a glob (`*`), placeholder (`<`, `>`), or brace expansion
  * (`{`, `}`, `,`) terminates the match before those chars and is never probed —
  * those are patterns, not real paths. A trailing `.`/`/` (e.g. a sentence-ending
- * period) is trimmed before the existence check.
+ * period) is trimmed before the existence check. Prefixed path segments, including
+ * remote URL paths, do not name root-relative repository files.
  */
-const PKG_REF = /\bpackages\/[A-Za-z0-9._/-]+/g
+const PKG_REF = /(?<!\/)\bpackages\/[A-Za-z0-9._/-]+/g
 
 function isDriftedPackageReference(repoRoot: string, packageNames: ReadonlySet<string>, ref: string): boolean {
   if (existsSync(resolve(repoRoot, ref))) return false

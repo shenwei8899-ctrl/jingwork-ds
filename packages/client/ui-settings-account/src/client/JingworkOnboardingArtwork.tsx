@@ -1,9 +1,19 @@
 /** Theme-aware JingWork interface illustrations with localized text. */
-import { FileTypeIcon, IconFolderOpenOutlineRegular, IconNewChatOutlineRegular, IconSendOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  FileTypeIcon, IconFolderOpenOutlineRegular, IconNewChatOutlineRegular, IconSendOutlineRegular,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DesktopOnboardingProps } from './onboarding-contract.ts'
-import { onboardingArtworkEn, onboardingArtworkZh } from './locales/onboarding-artwork.ts'
+import {
+  onboardingArtworkEn, onboardingArtworkZh, onboardingArtworkJa, onboardingArtworkEs,
+  onboardingArtworkFr, onboardingArtworkDe, onboardingArtworkRu, onboardingArtworkPt,
+} from './locales/onboarding-artwork.ts'
 import mark from './assets/onboarding-jingwork.png'
 import css from './JingworkOnboardingArtwork.module.css'
+
+const ARTWORK_COPY: Readonly<Record<string, typeof onboardingArtworkZh>> = {
+  en: onboardingArtworkEn, zh: onboardingArtworkZh, ja: onboardingArtworkJa, es: onboardingArtworkEs,
+  fr: onboardingArtworkFr, de: onboardingArtworkDe, ru: onboardingArtworkRu, pt: onboardingArtworkPt,
+}
 
 type ArtworkProps = Pick<DesktopOnboardingProps, 'locale' | 't'> & { className?: string | undefined }
 
@@ -13,7 +23,7 @@ type ArtworkProps = Pick<DesktopOnboardingProps, 'locale' | 't'> & { className?:
  * @returns Decorative JingWork workbench preview.
  */
 export function JingworkWelcomeArtwork({ locale, t, className = '' }: ArtworkProps) {
-  const copy = locale === 'zh' ? onboardingArtworkZh : onboardingArtworkEn
+  const copy = ARTWORK_COPY[locale] ?? onboardingArtworkEn
   const files = [
     { title: copy.tasks[0], kind: 'ppt' },
     { title: copy.tasks[1], kind: 'word' },
@@ -53,7 +63,7 @@ export function JingworkWelcomeArtwork({ locale, t, className = '' }: ArtworkPro
  * @returns Decorative JingWork account preview.
  */
 export function JingworkCreditArtwork({ locale, t, className = '' }: ArtworkProps) {
-  const copy = locale === 'zh' ? onboardingArtworkZh : onboardingArtworkEn
+  const copy = ARTWORK_COPY[locale] ?? onboardingArtworkEn
   return <div className={`${css.artwork} ${css.credit} ${className}`} data-onboarding-artwork="jingwork-credit" aria-hidden="true">
     <div className={`${css.window} ${css.accountWindow}`}>
       <WindowControls />

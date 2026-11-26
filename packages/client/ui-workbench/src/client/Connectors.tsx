@@ -11,7 +11,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { Connector } from '../types.ts'
-import { CONNECTOR_CATALOG, builtinConnector } from '../connector-catalog.ts'
+import { CONNECTOR_CATALOG, builtinConnector, JINGWORK_KNOWLEDGE } from '../connector-catalog.ts'
 import type { WorkbenchFace } from './page.tsx'
 import type { WorkbenchKey } from './locales.ts'
 import cardStyles from './card.module.css'
@@ -295,7 +295,7 @@ export function Connectors(props: Props) {
                 <p>{entry ? t(entry.descriptionKey) : row.url || row.transport}</p>
                 {!entry && row.transport === 'streamable-http' && <ConnectorTools row={row} revision={props.revision} listTools={props.listTools} t={t} />}
                 <div className={css.actions}>
-                  <Tooltip label={t('edit')}>
+                  {row.slug !== JINGWORK_KNOWLEDGE.slug && <Tooltip label={t('edit')}>
                     <Button
                       className={css.cardIconAction}
                       aria-label={t('edit')}
@@ -309,7 +309,7 @@ export function Connectors(props: Props) {
                     >
                       {t('edit')}
                     </Button>
-                  </Tooltip>
+                  </Tooltip>}
                   <Button
                     disabled={!props.writable || busy}
                     onClick={() => {

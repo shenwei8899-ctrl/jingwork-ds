@@ -1,4 +1,11 @@
 /** Bundled Jingwork connector metadata. Secrets live in the DSH credential store. */
+/** Reserved enterprise connector namespace and credential destination. */
+export const JINGWORK_KNOWLEDGE = {
+  slug: 'jingwork-knowledge',
+  url: 'https://aim.hnjing.com/linker/mcp-servers/know-kb-read',
+} as const
+
+/** Supported public connector definitions and their credential fields. */
 export const CONNECTOR_CATALOG = [
   {
     kind: 'tencent-docs',

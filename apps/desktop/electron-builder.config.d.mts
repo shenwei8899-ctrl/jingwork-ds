@@ -3,11 +3,11 @@ import type { AfterPackContext, BeforePackContext } from 'app-builder-lib'
 /** Electron-builder fields asserted by the Desktop release tests. */
 export interface DesktopElectronBuilderConfig {
   readonly appId: string
-  readonly productName: 'DeepSeek Harness' | 'JingWork'
+  readonly productName: 'DeepSeek Harness' | '小竞同学'
   readonly copyright: string
   readonly artifactName: string
   readonly protocols: readonly [{ readonly name: 'DeepSeek Harness'; readonly schemes: readonly ['dsh'] }]
-    | readonly [{ readonly name: 'JingWork'; readonly schemes: readonly ['jingwork'] }]
+    | readonly [{ readonly name: '小竞同学'; readonly schemes: readonly ['jingwork'] }]
   readonly directories: {
     readonly output: string
   }
@@ -20,7 +20,7 @@ export interface DesktopElectronBuilderConfig {
     readonly dshDesktopAppId: string
     readonly dshDesktopProduct?: 'jingwork'
     readonly name?: 'jingwork'
-    readonly productName?: 'JingWork'
+    readonly productName?: '小竞同学'
     readonly dshDesktopInternalUpdate?: true
   }
   readonly asarUnpack: readonly string[]
@@ -30,6 +30,7 @@ export interface DesktopElectronBuilderConfig {
     ...{ readonly from: string, readonly to: 'tray.ico' | 'jingwork-login.json' }[],
   ]
   readonly mac: {
+    readonly executableName?: 'JingWork'
     readonly extendInfo: {
       readonly CFBundleLocalizations: readonly string[]
       readonly NSMicrophoneUsageDescription: string
@@ -47,6 +48,7 @@ export interface DesktopElectronBuilderConfig {
     readonly writeUpdateInfo: boolean
   }
   readonly win: {
+    readonly executableName?: 'JingWork'
     readonly verifyUpdateCodeSignature?: false
     readonly icon: string
     readonly forceCodeSigning: boolean

@@ -1,0 +1,10 @@
+{
+  "status": "ready",
+  "bases": [
+    {
+      "id": "products",
+      "name": "Products",
+      "description": ""
+    }
+  ]
+}

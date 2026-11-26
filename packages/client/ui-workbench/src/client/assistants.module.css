@@ -14,7 +14,7 @@
 .tabs {
   display: flex;
   gap: 30px;
-  border-bottom: 1px solid var(--dsw-alias-border-l4);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l4);
   flex-wrap: wrap;
 }
 .tabs button {
@@ -246,7 +246,7 @@
   box-sizing: border-box;
   padding: 18px 28px;
   padding-inline-start: max(28px, var(--dsh-frame-leading-clearance, 0px));
-  border-bottom: 1px solid var(--dsw-alias-border-l4);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l4);
   background: var(--dsw-alias-bg-layer-3);
 }
 .editorHeader h1 {
@@ -427,7 +427,7 @@
 .form textarea {
   box-sizing: border-box;
   width: 100%;
-  border: 1px solid var(--dsw-alias-border-l4);
+  border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: 10px;
   padding: 12px;
   color: var(--dsw-alias-label-primary);
@@ -453,7 +453,7 @@
   gap: 12px;
   align-items: flex-start;
   padding: 14px;
-  border: 1px solid var(--dsw-alias-border-l4);
+  border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: 12px;
   font-size: 14px;
 }
@@ -542,7 +542,7 @@
   justify-content: flex-end;
   gap: 12px;
   padding: 16px 28px;
-  border-top: 1px solid var(--dsw-alias-border-l4);
+  border-top: 0.5px solid var(--dsw-alias-border-l4);
   background: var(--dsw-alias-bg-layer-3);
 }
 .wizardFooter > span {
@@ -556,7 +556,7 @@
   padding-inline: 22px;
 }
 .summary {
-  border: 1px solid var(--dsw-alias-border-l4);
+  border: 0.5px solid var(--dsw-alias-border-l4);
   padding: 20px;
   border-radius: 16px;
 }
@@ -618,7 +618,7 @@
     gap: 4px 12px;
     padding: 10px 20px;
     overflow: visible;
-    border-bottom: 1px solid var(--dsw-alias-border-l4);
+    border-bottom: 0.5px solid var(--dsw-alias-border-l4);
   }
   .steps button {
     width: auto;
@@ -760,7 +760,7 @@
 }
 .enterpriseBadge {
   padding: 0 8px;
-  border: 1px solid var(--dsw-alias-border-l4);
+  border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: 6px;
   font-size: 12px;
   line-height: 20px;
@@ -893,6 +893,43 @@
 }
 .form .skillUpload {
   gap: 8px;
+}
+.skillUploadBlock {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.skillUploadGuide {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skillUploadGuide h3,
+.skillUploadGuide p {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 500;
+}
+.skillUploadGuide ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.skillUploadGuide summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.skillUploadGuide details p {
+  margin-top: 12px;
+}
+.skillUploadGuide pre {
+  margin: 8px 0 0;
+  font-family: var(--ds-font-family-code);
+  font-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .personalPanel .grid .cardHeader {
@@ -1038,7 +1075,7 @@
 }
 
 .customKnowledge {
-  border-top: 1px solid var(--dsw-alias-border-l2);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
   margin-top: 24px;
   padding-top: 20px;
 }
@@ -1053,4 +1090,30 @@
   margin: 0;
   font-size: 16px;
   font-weight: 500;
+}
+
+.skillSection {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.skillSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.skillSectionHeader h3 {
+  margin: 0;
+}
+.skillGrid .option:has(input:disabled) {
+  cursor: default;
+}
+
+.sharedSkillSkeleton {
+  min-height: 84px;
+  border-radius: 12px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  background: var(--dsw-alias-bg-layer-2);
 }

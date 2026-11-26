@@ -1,0 +1,9 @@
+- text: Into the Unknown Intranet edition
+- button "Choose workspace": workspace-with-a-long-name-for-layout-checking
+- button "Standard mode"
+- textbox "Describe what you want to build, / commands, @ files or sessions"
+- button "Add files or run commands"
+- 'button "Access mode, current: Workspace Write"': Workspace Write
+- button "Super Agent"
+- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Send message" [disabled]

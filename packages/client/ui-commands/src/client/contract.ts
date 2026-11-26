@@ -102,6 +102,8 @@ export interface CommandContribution {
   description?(): string
   /** Menu row glyph from the shared icon set. */
   readonly icon?: ComponentType<IconProps>
+  /** Composer menu section; omitted contributions appear under Commands. */
+  readonly section?: 'add'
   /** Capability filter, called with a fresh projection per candidate pass. */
   available(session: ClientSessionContext): boolean
   /** The command's UI behavior. */

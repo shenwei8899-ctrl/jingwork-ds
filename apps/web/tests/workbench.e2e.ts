@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { zipSync, strToU8 } from 'fflate'
 import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import { createSystemMessage } from '@deepseek-ai/dsh-llm'
 import { chromium, type Browser, type Locator, type Page } from 'playwright'
@@ -441,9 +442,11 @@ async function exerciseAgentEditor(page: Page, scaffold: WebScaffold): Promise<v
   await builtinSkill.check()
   expect(await builtinSkill.isChecked()).toBe(true)
   await builtinSkill.uncheck()
-  await editor.getByLabel('Upload skill (Markdown)', { exact: true }).setInputFiles({
-    name: 'SKILL.md', mimeType: 'text/markdown',
-    buffer: Buffer.from('---\nname: uploaded-notes\ndescription: Summarize uploaded notes\n---\nWrite a concise summary.'),
+  const skillUpload = editor.getByLabel('Upload skill package (ZIP)', { exact: true })
+  expect(await skillUpload.getAttribute('accept')).toContain('.zip')
+  await skillUpload.setInputFiles({
+    name: 'uploaded-notes.zip', mimeType: 'application/zip',
+    buffer: Buffer.from(zipSync({ 'SKILL.md': strToU8('---\nname: uploaded-notes\ndescription: Summarize uploaded notes\n---\nWrite a concise summary.') })),
   })
   const uploadedSkill = editor.getByRole('checkbox', { name: /uploaded-notes/ })
   await uploadedSkill.waitFor()

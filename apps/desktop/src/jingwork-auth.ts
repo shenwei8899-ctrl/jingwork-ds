@@ -30,6 +30,11 @@ export interface JingworkSkill {
   name: string
   description: string
   content: string
+  /** Complete imported manifest and resources, absent for authored text skills. */
+  package?: {
+    frontmatter: string
+    files: { path: string; data: string; executable?: boolean }[]
+  }
 }
 
 /** Immutable server submission identifier, validated before crossing native IPC. */
@@ -41,16 +46,37 @@ export interface JingworkSkillCard {
   slug: string
   name: string
   description: string
+  /** Manifest metadata used to honor invocation permissions; absent for text-only submissions. */
+  frontmatter?: string
 }
 
 function validateJingworkSkill(value: unknown): JingworkSkill {
-  if (!record(value) || typeof value.slug !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(value.slug)
+  if (!record(value) || typeof value.slug !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(value.slug)
     || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 120
     || typeof value.description !== 'string' || value.description.length > 65536
     || typeof value.content !== 'string' || !value.content.trim() || value.content.length > 65536) {
-    throw new Error('Invalid Jingwork skill')
+    throw new Error('Invalid 小竞同学 skill')
   }
-  return { slug: value.slug, name: value.name, description: value.description, content: value.content }
+  const skill: JingworkSkill = { slug: value.slug, name: value.name, description: value.description, content: value.content }
+  if (value.package === undefined) {
+    if (value.slug.length > 32) throw new Error('Invalid 小竞同学 text skill identifier')
+    return skill
+  }
+  const archive = value.package
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(value.slug) || !value.description.trim() || value.description.length > 1024
+    || !record(archive) || typeof archive.frontmatter !== 'string' || archive.frontmatter.length > 16384
+    || !Array.isArray(archive.files) || archive.files.length > 255) throw new Error('Invalid 小竞同学 skill package')
+  let encodedBytes = 0
+  const files: NonNullable<JingworkSkill['package']>['files'] = []
+  for (const file of archive.files) {
+    if (!record(file) || typeof file.path !== 'string' || !file.path || file.path.length > 1024
+      || typeof file.data !== 'string' || ('executable' in file && typeof file.executable !== 'boolean')
+      || Object.keys(file).some(key => !['path', 'data', 'executable'].includes(key))) throw new Error('Invalid 小竞同学 skill resource')
+    encodedBytes += file.data.length
+    if (encodedBytes > Math.ceil(20 * 1024 * 1024 / 3) * 4 + 1020) throw new Error('Invalid 小竞同学 skill package size')
+    files.push({ path: file.path, data: file.data, ...(typeof file.executable === 'boolean' ? { executable: file.executable } : {}) })
+  }
+  return { ...skill, package: { frontmatter: archive.frontmatter, files } }
 }
 
 /** Role fields synchronized to a Harness workbench preset; execution remains Harness-owned. */
@@ -92,7 +118,7 @@ export function jingworkOrigin(value: string): string {
   if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && local))
     || url.username || url.password || url.search || url.hash
     || !/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(url.pathname)) {
-    throw new Error('Jingwork requires an HTTPS origin or a loopback HTTP origin')
+    throw new Error('小竞同学 requires an HTTPS origin or a loopback HTTP origin')
   }
   return url.origin + url.pathname.replace(/\/$/, '')
 }
@@ -109,10 +135,10 @@ export class JingworkLoginRefused extends Error {}
 export function readJingworkLoginConfig(userData: string, packagedDefaultsPath?: string): JingworkLoginConfig | undefined {
   let raw: string
   try { raw = readFileSync(join(userData, 'desktop', 'jingwork.json'), 'utf8') } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('Desktop Jingwork authentication configuration cannot be read')
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('Desktop 小竞同学 authentication configuration cannot be read')
     if (packagedDefaultsPath === undefined) return undefined
     try { raw = readFileSync(packagedDefaultsPath, 'utf8') } catch (_error) {
-      throw new Error('Desktop Jingwork packaged authentication configuration cannot be read; reinstall the application')
+      throw new Error('Desktop 小竞同学 packaged authentication configuration cannot be read; reinstall the application')
     }
   }
   try {
@@ -128,7 +154,7 @@ export function readJingworkLoginConfig(userData: string, packagedDefaultsPath?:
     return { url: jingworkOrigin(value.url), requestTimeoutMs: timeout,
       ...(interval === undefined ? {} : { conversationLogIntervalMs: interval }) }
   } catch (_error) {
-    throw new Error('Desktop Jingwork authentication configuration requires a valid origin and request timeout')
+    throw new Error('Desktop 小竞同学 authentication configuration requires a valid origin and request timeout')
   }
 }
 
@@ -162,7 +188,7 @@ export class JingworkDesktopAuth {
     let bytes: Uint8Array
     try { bytes = await readFile(this.path) } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-      throw new Error('Jingwork credential storage is unavailable')
+      throw new Error('小竞同学 credential storage is unavailable')
     }
     let value: unknown
     try { value = JSON.parse(this.cipher.decrypt(bytes)) } catch (_error) {
@@ -178,10 +204,10 @@ export class JingworkDesktopAuth {
       this.accountName = undefined
       return false
     }
-    if (!response.ok) throw new Error('Jingwork account validation failed')
+    if (!response.ok) throw new Error('小竞同学 account validation failed')
     const user = await this.json(response)
     if (!record(user) || typeof user.id !== 'number' || typeof user.uid !== 'string') {
-      throw new Error('Jingwork returned an invalid account')
+      throw new Error('小竞同学 returned an invalid account')
     }
     this.secret = value.secret
     this.uid = user.uid
@@ -196,21 +222,21 @@ export class JingworkDesktopAuth {
   async begin(signal: AbortSignal): Promise<JingworkLoginAttempt> {
     const response = await this.request('/api/auth/cli/sessions', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key_name: 'JingWork' }), signal,
+      body: JSON.stringify({ key_name: '小竞同学' }), signal,
     })
-    if (!response.ok) throw new Error('Jingwork login is unavailable')
+    if (!response.ok) throw new Error('小竞同学 login is unavailable')
     const value = await this.json(response)
     if (!record(value) || typeof value.device_code !== 'string' || typeof value.user_code !== 'string'
       || typeof value.verification_uri !== 'string' || typeof value.expires_in !== 'number'
       || !Number.isSafeInteger(value.expires_in) || value.expires_in < 1 || value.expires_in > 86400
       || typeof value.interval !== 'number' || !Number.isSafeInteger(value.interval) || value.interval < 1 || value.interval > 3600) {
-      throw new Error('Jingwork returned an invalid login session')
+      throw new Error('小竞同学 returned an invalid login session')
     }
     const verification = new URL(value.verification_uri, this.origin + '/')
     if (verification.origin !== new URL(this.origin).origin
       || verification.pathname !== new URL(this.origin).pathname.replace(/\/$/, '') + '/auth/cli/authorize'
       || verification.username || verification.password || verification.hash) {
-      throw new Error('Jingwork returned an invalid login address')
+      throw new Error('小竞同学 returned an invalid login address')
     }
     verification.search = new URLSearchParams({ user_code: value.user_code }).toString()
     const login = new URL(this.origin + '/login')
@@ -234,7 +260,7 @@ export class JingworkDesktopAuth {
       if (response.ok) {
         if (!record(value) || typeof value.secret !== 'string' || !value.secret.startsWith('yxkey_')
           || !record(value.user) || typeof value.user.id !== 'number' || typeof value.user.uid !== 'string') {
-          throw new Error('Jingwork returned an invalid authorization')
+          throw new Error('小竞同学 returned an invalid authorization')
         }
         signal.throwIfAborted()
         const encrypted = this.cipher.encrypt(JSON.stringify({ origin: this.origin, secret: value.secret }))
@@ -246,11 +272,11 @@ export class JingworkDesktopAuth {
         return
       }
       if (!record(value) || !record(value.detail) || value.detail.error !== 'authorization_pending') {
-        throw new JingworkLoginRefused('Jingwork authorization was refused or expired')
+        throw new JingworkLoginRefused('小竞同学 authorization was refused or expired')
       }
       await delay(Math.min(attempt.intervalMs, Math.max(1, attempt.expiresAt - Date.now())), undefined, { signal })
     }
-    throw new JingworkLoginRefused('Jingwork authorization expired')
+    throw new JingworkLoginRefused('小竞同学 authorization expired')
   }
 
   /** Read the display name validated by the most recent successful login. @returns Public account name. */
@@ -258,6 +284,19 @@ export class JingworkDesktopAuth {
 
   /** Authenticated backend identity used to bind local log delivery. @returns Current UID, or undefined while signed out. */
   get accountId(): string | undefined { return this.uid }
+
+  /** Fetch the signed-in user's IAM default key and deployment-owned MCP authorization.
+   * @param signal Request cancellation; omitted uses the deployment timeout.
+   * @returns Transient credentials; callers must not persist or log them.
+   */
+  async defaultKey(signal?: AbortSignal): Promise<{ key: string; authorization: string }> {
+    const value = await this.knowledgeRequest('/api/auth/iam/default-key', { method: 'POST', ...(signal === undefined ? {} : { signal }) })
+    if (!record(value) || typeof value.key !== 'string' || !/^aimkey_[0-9a-f]{64}$/.test(value.key)
+      || typeof value.authorization !== 'string' || !value.authorization.trim() || /[\r\n]/.test(value.authorization)) {
+      throw new Error('Invalid enterprise default key response')
+    }
+    return { key: value.key, authorization: value.authorization }
+  }
 
   /** Deliver one bounded, retry-safe batch using the account that owns the Session.
    * @param uid Persisted Session owner.
@@ -342,7 +381,7 @@ export class JingworkDesktopAuth {
       const response = await this.request('/api/auth/iam/logout', {
         method: 'POST', headers: { Authorization: `Bearer ${this.secret}` },
       })
-      if (!response.ok && response.status !== 401) throw new Error('Jingwork platform sign-out failed')
+      if (!response.ok && response.status !== 401) throw new Error('小竞同学 platform sign-out failed')
     }
     await rm(this.path, { force: true })
     this.accountName = undefined
@@ -399,17 +438,17 @@ export class JingworkDesktopAuth {
    * @returns Public catalog fields; credentials and runtime configuration stay native.
    */
   async agents(): Promise<{ id: string; name: string; description: string }[]> {
-    if (this.secret === undefined) throw new Error('Jingwork login is required')
+    if (this.secret === undefined) throw new Error('小竞同学 login is required')
     const secret = this.secret
     const response = await this.request('/api/agent', { headers: { Authorization: `Bearer ${secret}` } })
-    if (!response.ok) throw new Error('Jingwork agent catalog is unavailable')
+    if (!response.ok) throw new Error('小竞同学 agent catalog is unavailable')
     const value = await this.json(response)
-    if (this.secret !== secret) throw new Error('Jingwork account changed')
-    if (!record(value) || !Array.isArray(value.agents)) throw new Error('Jingwork returned an invalid agent catalog')
+    if (this.secret !== secret) throw new Error('小竞同学 account changed')
+    if (!record(value) || !Array.isArray(value.agents)) throw new Error('小竞同学 returned an invalid agent catalog')
     return value.agents.map((item: unknown) => {
       if (!record(item) || typeof item.slug !== 'string' || !item.slug || typeof item.name !== 'string'
         || (item.description !== null && item.description !== undefined && typeof item.description !== 'string')) {
-        throw new Error('Jingwork returned an invalid agent')
+        throw new Error('小竞同学 returned an invalid agent')
       }
       return { id: item.slug, name: item.name, description: typeof item.description === 'string' ? item.description : '' }
     })
@@ -421,24 +460,24 @@ export class JingworkDesktopAuth {
    */
   async role(id: string): Promise<JingworkRole> {
     const secret = this.secret
-    if (secret === undefined) throw new Error('Jingwork login is required')
+    if (secret === undefined) throw new Error('小竞同学 login is required')
     const response = await this.request(`/api/agent/${encodeURIComponent(id)}`, {
       headers: { Authorization: `Bearer ${secret}` },
     })
-    if (!response.ok) throw new Error('Jingwork agent is unavailable')
+    if (!response.ok) throw new Error('小竞同学 agent is unavailable')
     const value = await this.json(response)
-    if (this.secret !== secret) throw new Error('Jingwork account changed')
+    if (this.secret !== secret) throw new Error('小竞同学 account changed')
     const agent = record(value) ? value.agent : undefined
     if (!record(agent) || agent.slug !== id || typeof agent.name !== 'string' || !agent.name
       || agent.name.length > 120 || (agent.description != null && typeof agent.description !== 'string')
-      || !record(agent.config_json)) throw new Error('Jingwork returned an invalid role')
+      || !record(agent.config_json)) throw new Error('小竞同学 returned an invalid role')
     const context = agent.config_json.context
-    if (context !== undefined && !record(context)) throw new Error('Jingwork returned an invalid role context')
+    if (context !== undefined && !record(context)) throw new Error('小竞同学 returned an invalid role context')
     const prompt = context?.system_prompt
-    if (prompt !== undefined && typeof prompt !== 'string') throw new Error('Jingwork returned an invalid role prompt')
+    if (prompt !== undefined && typeof prompt !== 'string') throw new Error('小竞同学 returned an invalid role prompt')
     const instructions = prompt || 'You are a helpful assistant.'
     const description = typeof agent.description === 'string' ? agent.description : ''
-    if (instructions.length > 65536 || description.length > 65536) throw new Error('Jingwork role exceeds Harness limits')
+    if (instructions.length > 65536 || description.length > 65536) throw new Error('小竞同学 role exceeds Harness limits')
     return { slug: `jw-${createHash('sha256').update(this.origin + '/' + id).digest('hex').slice(0, 24)}`,
       name: agent.name, description, instructions, category: 'enterprise', enabled: true,
       knowledge: '', skills: [], connectors: [] }
@@ -471,54 +510,61 @@ export class JingworkDesktopAuth {
   }
 
   /** List approved server skills for the signed-in account.
+   * @param signal Request cancellation; omission uses the deployment timeout.
    * @returns Published metadata with immutable submission identifiers.
    */
-  async skills(): Promise<JingworkSkillCard[]> {
-    const value = await this.knowledgeRequest('/api/skills/distributed')
-    if (!record(value) || !Array.isArray(value.data)) throw new Error('Invalid Jingwork skill catalog')
+  async skills(signal?: AbortSignal): Promise<JingworkSkillCard[]> {
+    const value = await this.knowledgeRequest('/api/skills/distributed?include_packages=true', signal === undefined ? {} : { signal })
+    if (!record(value) || !Array.isArray(value.data)) throw new Error('Invalid 小竞同学 skill catalog')
     return value.data.map((item: unknown) => {
       if (!record(item) || typeof item.id !== 'string' || !item.id || item.id.length > 80
         || typeof item.slug !== 'string' || typeof item.name !== 'string'
-        || typeof item.description !== 'string') throw new Error('Invalid Jingwork skill card')
-      return { id: brandString<JingworkSkillId>(item.id), slug: item.slug, name: item.name, description: item.description }
+        || typeof item.description !== 'string') throw new Error('Invalid 小竞同学 skill card')
+      const frontmatter = record(item.package) ? item.package.frontmatter : undefined
+      if (frontmatter !== undefined && (typeof frontmatter !== 'string' || frontmatter.length > 16384)) throw new Error('Invalid enterprise Skill metadata')
+      return { id: brandString<JingworkSkillId>(item.id), slug: item.slug, name: item.name, description: item.description,
+        ...(typeof frontmatter === 'string' ? { frontmatter } : {}) }
     })
   }
 
-  /** Submit an immutable local Markdown version for enterprise review.
+  /** Submit an immutable local text or complete package version for enterprise review.
    * @param value Skill fields received across native IPC.
    * @returns Persisted review status, including duplicate submissions.
    */
   async submitSkill(value: unknown): Promise<string> {
     const skill = validateJingworkSkill(value)
-    const response = await this.knowledgeRequest('/api/skills/submissions', {
+    const endpoint = skill.package === undefined ? '/api/skills/submissions' : '/api/skills/package-submissions'
+    const response = await this.knowledgeRequest(endpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(skill),
     }, Math.max(this.config.requestTimeoutMs, 60000))
     if (!record(response) || !record(response.data) || typeof response.data.status !== 'string'
       || !['pending', 'approved', 'rejected', 'withdrawn'].includes(response.data.status)) {
-      throw new Error('Invalid Jingwork submission result')
+      throw new Error('Invalid 小竞同学 submission result')
     }
+    if (skill.package !== undefined && response.data.format !== 'package') throw new Error('小竞同学 did not preserve the complete skill package')
     return response.data.status
   }
 
   /** Download an approved version, checking current server publication state.
    * @param id Immutable submission identifier received across native IPC.
+   * @param signal Request cancellation; omission uses the deployment timeout.
    * @returns Validated local skill fields.
    */
-  async downloadSkill(id: unknown): Promise<JingworkSkill> {
-    if (typeof id !== 'string' || !id || id.length > 80) throw new Error('Invalid Jingwork skill identifier')
-    const value = await this.knowledgeRequest(`/api/skills/distributed/${encodeURIComponent(id)}`)
+  async downloadSkill(id: unknown, signal?: AbortSignal): Promise<JingworkSkill> {
+    if (typeof id !== 'string' || !id || id.length > 80) throw new Error('Invalid 小竞同学 skill identifier')
+    const value = await this.knowledgeRequest(`/api/skills/distributed/${encodeURIComponent(id)}?include_packages=true`, signal === undefined ? {} : { signal })
     return validateJingworkSkill(record(value) ? value.data : undefined)
   }
 
   private async knowledgeRequest(path: string, init: RequestInit = {}, timeoutMs = this.config.requestTimeoutMs): Promise<unknown> {
     const secret = this.secret
-    if (secret === undefined) throw new Error('Jingwork login is required')
+    if (secret === undefined) throw new Error('小竞同学 login is required')
     const headers = new Headers(init.headers)
     headers.set('Authorization', `Bearer ${secret}`)
     const response = await this.request(path, { ...init, headers }, timeoutMs)
-    if (!response.ok) throw new Error('Jingwork service is unavailable')
+    if (!response.ok) throw new Error('小竞同学 service is unavailable')
     const value = await this.json(response)
-    if (this.secret !== secret) throw new Error('Jingwork account changed')
+    if (this.secret !== secret) throw new Error('小竞同学 account changed')
     return value
   }
 
@@ -530,6 +576,6 @@ export class JingworkDesktopAuth {
     })
   }
   private async json(response: Response): Promise<unknown> {
-    try { return await response.json() } catch (_error) { throw new Error('Jingwork returned an invalid response') }
+    try { return await response.json() } catch (_error) { throw new Error('小竞同学 returned an invalid response') }
   }
 }

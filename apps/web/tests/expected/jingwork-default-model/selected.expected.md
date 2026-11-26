@@ -1,0 +1,9 @@
+- menu "模型":
+  - group "DeepSeek":
+    - text: DeepSeek
+    - menuitemradio "DeepSeek-V4-Flash"
+    - menuitemradio "DeepSeek-V4-Flash-Vision-Exp"
+  - group "小竞同学":
+    - text: 小竞同学
+    - menuitemradio "企业通用模型"
+    - menuitemradio "企业推荐模型" [checked]

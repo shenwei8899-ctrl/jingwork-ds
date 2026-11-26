@@ -164,7 +164,7 @@ it.each(['welcome', 'credit', 'purpose', 'process'] as const)('records English %
 
 it.each((['welcome', 'credit', 'purpose', 'process'] as const).flatMap(step => [
   [step, 'zh', zh] as const, [step, 'en', en] as const,
-]))('records JingWork %s copy in %s without Harness artwork', async (step, locale, copy) => {
+]))('records 小竞同学 %s copy in %s without Harness artwork', async (step, locale, copy) => {
   mount(step, 'zero', 'ready', copy, false, 'jingwork')
   const page = document.querySelector('[data-desktop-onboarding]')!
   expect(page.getAttribute('data-product')).toBe('jingwork')
@@ -174,18 +174,18 @@ it.each((['welcome', 'credit', 'purpose', 'process'] as const).flatMap(step => [
   if (step === 'welcome' || step === 'credit') {
     const artwork = page.querySelector(`[data-onboarding-artwork="jingwork-${step}"]`)
     expect(artwork).not.toBeNull()
-    expect(artwork?.textContent).toContain('JingWork')
+    expect(artwork?.textContent).toContain('小竞同学')
     expect(artwork?.querySelector('img')?.getAttribute('src')).toContain('onboarding-jingwork.png')
   }
   page.querySelectorAll('[aria-hidden="true"]').forEach((element) => { element.remove() })
   await expect(`${page.textContent}\n`).toMatchFileSnapshot(`./expected/onboarding-${step}-jingwork-${locale}.txt`)
 })
 
-it('uses JingWork copy in the unavailable-credit confirmation', async () => {
+it('uses 小竞同学 copy in the unavailable-credit confirmation', async () => {
   mount('credit', 'zero', 'ready', zh, false, 'jingwork')
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: zh.onboardingLater })) })
   const dialog = screen.getByRole('dialog', { name: zh.onboardingNoCreditTitle })
-  expect(dialog.textContent).toContain('JingWork')
+  expect(dialog.textContent).toContain('小竞同学')
   expect(dialog.textContent).not.toContain('DeepSeek Harness')
 })
 

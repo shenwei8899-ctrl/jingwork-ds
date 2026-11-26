@@ -11,9 +11,18 @@
     - button "Subagents"
     - button "Review"
   - heading "Skills" [level=2]
-  - paragraph: Select built-in or saved skills, or upload a Markdown skill file. Selected skills are saved with the agent.
-  - text: Upload skill (Markdown)
-  - button "Upload skill (Markdown)"
+  - paragraph: Select existing skills or upload a ZIP skill package. Selected skills are saved with the agent.
+  - text: Upload skill package (ZIP)
+  - button "Upload skill package (ZIP)"
+  - region "Upload requirements":
+    - heading "Upload requirements" [level=3]
+    - list:
+      - listitem: The ZIP must contain exactly one SKILL.md, at its root or in one directory matching name.
+      - listitem: SKILL.md requires YAML frontmatter. Use a name of 1–64 lowercase letters, digits and hyphens, without leading, trailing or consecutive hyphens.
+      - listitem: Use UTF-8. The description must contain 1–1024 characters, and instructions after the frontmatter must contain 1–65536 characters. Neither can be empty.
+      - listitem: Skill packages allow up to 5 MiB compressed, 20 MiB expanded and 256 file or directory entries.
+      - listitem: Include supporting scripts/, references/ and assets/ as needed. Use relative paths; duplicate paths, symbolic links and encrypted files are not allowed.
+    - group: View directory and SKILL.md examples
   - checkbox "Agent experience Improve tool instructions, skill discovery, context loading and multi-step agent workflows."
   - strong: Agent experience
   - text: Improve tool instructions, skill discovery, context loading and multi-step agent workflows.

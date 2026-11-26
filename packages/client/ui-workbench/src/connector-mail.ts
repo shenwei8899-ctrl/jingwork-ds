@@ -69,7 +69,7 @@ export async function callConnectorMail(
     greetingTimeout: policy.timeoutMs,
     socketTimeout: policy.timeoutMs,
     maxLiteralSize: policy.maxResponseBytes,
-    clientInfo: { name: 'DeepSeek Harness', version: '1.0.0' },
+    clientInfo: { name: '小竞同学', version: '1.0.0' },
   })
   // Connection errors are also rejected by the awaited operation. Contain the EventEmitter path.
   client.on('error', () => {

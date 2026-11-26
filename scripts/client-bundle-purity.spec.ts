@@ -512,6 +512,12 @@ describe('client bundle purity gate', () => {
     expect(deps.neverBundle(`@deepseek-ai/dsh-util-${name}`)).toBe(false)
   })
 
+  it('inlines the package-local error base without admitting subpaths', () => {
+    expect(resolveId('@deepseek-ai/dsh-error')).toBeNull()
+    expect(() => resolveId('@deepseek-ai/dsh-error/internal')).toThrow(/purity/)
+    expect(() => resolveId('@deepseek-ai/dsh-error/client')).toThrow(/purity/)
+  })
+
   it('inlines the browser-safe Timer entry while sharing Cordis through the module table', () => {
     const timer = '@deepseek-ai/cordis-plugin-timer'
     expect(resolveId(timer)).toBeNull()

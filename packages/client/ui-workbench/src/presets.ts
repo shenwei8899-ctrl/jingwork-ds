@@ -3,6 +3,7 @@ import type { PresetDefinition } from '@deepseek-ai/dsh-agent-preset-registry'
 import type { Expert, WorkbenchData } from './types.ts'
 import { AGENT_TOOL_GROUPS } from './agent-options.ts'
 import { resolveExpert } from './expert.ts'
+import { validateSkillPackage } from './skill-package.ts'
 
 /** Deployment limits applied to backend knowledge retrieval. */
 export interface KnowledgeRetrievalPolicy {
@@ -24,17 +25,23 @@ export function workbenchPreset(slug: string): string {
  * @param expert Configured expert.
  * @param data Profile configuration containing selected skills and connectors.
  * @param knowledgePolicy Deployment retrieval limits.
+ * @param skillResources Published resource directories for imported Skills.
  * @returns A scoped Agent preset; access policy remains owned by the deployment.
  */
 export function expertPreset(
   expert: Expert,
   data: WorkbenchData,
   knowledgePolicy: KnowledgeRetrievalPolicy = { timeoutMs: 15000, maxBytes: 262144 },
+  skillResources?: ReadonlyMap<string, string>,
 ): PresetDefinition {
   const resolved = resolveExpert(expert)
   const extra = data.skills
-    .filter(skill => expert.skills.includes(skill.slug))
-    .map(skill => `\n\n## ${skill.name}\n${skill.content}`)
+    .filter(skill => expert.skills.includes(skill.slug) && validateSkillPackage(skill)?.invocation.modelInvocable !== false)
+    .map((skill) => {
+      const path = skillResources?.get(skill.slug)
+      const content = path === undefined ? skill.content : `Skill resource directory: ${JSON.stringify(path.split('\\').join('/'))}\nResolve relative resource paths against this directory.\n\n${skill.content}`
+      return `\n\n## ${skill.name}\n${content}`
+    })
     .join('')
   const selectedTools = expert.tools ?? AGENT_TOOL_GROUPS
   const tools = [
@@ -68,7 +75,7 @@ export function expertPreset(
         } : {}) },
       }] : [],
       ...tools.filter(([name]) => {
-        if (['tool-fs', 'tool-fs-search', 'skill-filesystem', 'tool-skill'].includes(name)) return selectedTools.includes('files')
+        if (['tool-fs', 'tool-fs-search'].includes(name)) return selectedTools.includes('files')
         if (name === 'tool-web') return selectedTools.includes('web')
         if (name === 'tool-bash' || name === 'tool-pwsh') return selectedTools.includes('shell')
         if (name === 'tool-todo' || name === 'tool-goal') return selectedTools.includes('tasks')
@@ -122,14 +129,17 @@ export function expertPreset(
 /** Compose enabled assistants and teams whose members are all enabled.
  * @param data Validated profile configuration.
  * @param knowledgePolicy Deployment retrieval limits.
+ * @param skillResources Published resource directories for imported Skills.
  * @returns Scoped compositions for experts and teams.
  * @throws When slugs repeat or a team references a removed expert.
  */
-export function workbenchPresets(data: WorkbenchData, knowledgePolicy?: KnowledgeRetrievalPolicy): PresetDefinition[] {
+export function workbenchPresets(
+  data: WorkbenchData, knowledgePolicy?: KnowledgeRetrievalPolicy, skillResources?: ReadonlyMap<string, string>,
+): PresetDefinition[] {
   const keys = [...data.experts, ...data.teams].map(row => row.slug)
   if (new Set(keys).size !== keys.length) throw new Error('Workbench expert and team slugs must be unique')
   const resolved = data.experts.map(resolveExpert)
-  const experts = resolved.filter(expert => expert.enabled).map(expert => expertPreset(expert, data, knowledgePolicy))
+  const experts = resolved.filter(expert => expert.enabled).map(expert => expertPreset(expert, data, knowledgePolicy, skillResources))
   return [
     ...experts,
     ...data.teams.flatMap((team) => {
@@ -159,6 +169,7 @@ export function workbenchPresets(data: WorkbenchData, knowledgePolicy?: Knowledg
         },
         data,
         knowledgePolicy,
+        skillResources,
       )]
     }),
   ]

@@ -46,6 +46,45 @@ function fixture(overrides: Partial<WorkbenchPorts> = {}) {
 }
 
 describe('workbench editor and library commands', () => {
+  it('refreshes shared skills without depending on the model or enterprise catalogs', async () => {
+    const models = vi.fn().mockRejectedValue(new Error('Model catalog unavailable'))
+    const card = { id: 'approved-shared' as ServerSkillId, slug: 'shared', name: 'Shared', description: 'Published' }
+    const { controller, mutate } = fixture({ listModels: models, listServerSkills: async () => [card] })
+    await controller.loadServerSkills()
+    expect(models).not.toHaveBeenCalled()
+    expect(mutate).not.toHaveBeenCalled()
+    expect(controller.source.getSnapshot()).toMatchObject({
+      serverSkills: [card], serverSkillsError: false, serverSkillsLoading: false,
+    })
+    controller.dispose()
+  })
+
+  it('discards older and disposed shared-skill reads without replacing the latest catalog', async () => {
+    const card = { id: 'approved-shared' as ServerSkillId, slug: 'shared', name: 'Shared', description: 'Published' }
+    const older = Promise.withResolvers<typeof card[]>()
+    const latest = Promise.withResolvers<typeof card[]>()
+    const disposed = Promise.withResolvers<typeof card[]>()
+    const listServerSkills = vi.fn()
+      .mockReturnValueOnce(older.promise)
+      .mockReturnValueOnce(latest.promise)
+      .mockReturnValueOnce(disposed.promise)
+    const { controller } = fixture({ listServerSkills })
+    const first = controller.loadServerSkills()
+    const second = controller.loadServerSkills()
+    expect(controller.source.getSnapshot().serverSkillsLoading).toBe(true)
+    latest.resolve([card])
+    await second
+    older.resolve([])
+    await first
+    expect(controller.source.getSnapshot().serverSkills).toEqual([card])
+    const third = controller.loadServerSkills()
+    controller.dispose()
+    const stopped = controller.source.getSnapshot()
+    disposed.resolve([])
+    await third
+    expect(controller.source.getSnapshot()).toBe(stopped)
+  })
+
   it('loads approved server skills and retains local edits when the server directory fails', async () => {
     const card = { id: 'version-1' as ServerSkillId, slug: 'notes', name: 'Notes', description: 'Summarize notes' }
     const listServerSkills = vi.fn().mockResolvedValueOnce([card]).mockRejectedValueOnce(new Error('offline'))

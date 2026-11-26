@@ -1,0 +1,14 @@
+- region "Upload requirements":
+  - heading "Upload requirements" [level=3]
+  - list:
+    - listitem: The ZIP must contain exactly one SKILL.md, at its root or in one directory matching name.
+    - listitem: SKILL.md requires YAML frontmatter. Use a name of 1–64 lowercase letters, digits and hyphens, without leading, trailing or consecutive hyphens.
+    - listitem: Use UTF-8. The description must contain 1–1024 characters, and instructions after the frontmatter must contain 1–65536 characters. Neither can be empty.
+    - listitem: Skill packages allow up to 5 MiB compressed, 20 MiB expanded and 256 file or directory entries.
+    - listitem: Include supporting scripts/, references/ and assets/ as needed. Use relative paths; duplicate paths, symbolic links and encrypted files are not allowed.
+  - group:
+    - text: View directory and SKILL.md examples
+    - paragraph: Directory example (match the folder to name, or place the files directly at the ZIP root)
+    - text: meeting-notes/ ├── SKILL.md ├── scripts/ ├── references/ └── assets/
+    - paragraph: SKILL.md example
+    - text: "--- name: meeting-notes description: Summarize meeting decisions and action items --- # Meeting notes Use the supplied meeting content to list decisions, action items and owners."

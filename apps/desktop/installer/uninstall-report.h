@@ -6,7 +6,7 @@
 
 namespace uninstall_report {
 struct Session {
-    std::wstring text = L"DeepSeek Harness uninstall report\r\n";
+    std::wstring text = L"\u5c0f\u7ade\u540c\u5b66 uninstall report\r\n";
     std::wstring path;
     bool issues = false;
     bool mainBlocked = false;

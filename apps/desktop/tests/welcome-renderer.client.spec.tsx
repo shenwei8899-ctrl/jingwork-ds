@@ -50,9 +50,9 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
 }
 
 describe('desktop welcome presentation', () => {
-  it.each(['zh-CN', 'en'])('renders the JingWork %s entry and API-key step with the existing mascot', async (language) => {
+  it.each(['zh-CN', 'en'])('renders the 小竞同学 %s entry and API-key step with the existing mascot', async (language) => {
     const view = mount(language, vi.fn(async () => undefined), 'jingwork')
-    expect(screen.getByRole('img', { name: 'JingWork' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: '小竞同学' })).toBeTruthy()
     expect(view.document.querySelector('img')!.getAttribute('src')).toBe('assets/welcome-jingwork.png')
     expect(view.document.body.textContent).not.toContain('DeepSeek Harness')
     await expect(view.copy()).toMatchFileSnapshot(`./expected/welcome/jingwork-${language}.expected.txt`)

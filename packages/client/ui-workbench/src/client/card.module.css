@@ -1,7 +1,7 @@
 /** Shared workbench card surfaces and pointer/keyboard feedback. */
 .surface {
   background: var(--dsw-alias-bg-layer-3);
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 18px;
   padding: 16px;
   gap: 12px;
@@ -27,8 +27,10 @@
   .surface {
     transition: none;
   }
-  .surface:not([role='row']):hover {
-    transform: none;
+  @media (hover: hover) {
+    .surface:not([role='row']):hover {
+      transform: none;
+    }
   }
 }
 .catalogSurface {
@@ -72,7 +74,9 @@
   .catalogSurface {
     transition: none;
   }
-  .catalogSurface:not([role='row']):hover {
-    transform: none;
+  @media (hover: hover) {
+    .catalogSurface:not([role='row']):hover {
+      transform: none;
+    }
   }
 }

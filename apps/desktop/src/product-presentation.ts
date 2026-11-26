@@ -7,17 +7,17 @@ export type DesktopProduct = 'harness' | 'jingwork'
 
 /**
  * Resolve the installed product's proper name for native and renderer presentation.
- * @param product - Installed product identity.
+ * @param _product - Installed product identity; both editions share the display name.
  * @returns Product name shared by the application title and welcome page.
  */
-export function desktopProductName(product: DesktopProduct): string {
-  return product === 'jingwork' ? 'JingWork' : 'DeepSeek Harness'
+export function desktopProductName(_product: DesktopProduct): string {
+  return '小竞同学'
 }
 
 /**
  * Resolve the native product marker supplied to a renderer process.
  * @param args - Electron renderer arguments, including the native owner's additional arguments.
- * @returns JingWork for its explicit marker, otherwise the Harness presentation.
+ * @returns 小竞同学 for its explicit marker, otherwise the Harness presentation.
  * @throws Error when a supplied product marker is unsupported.
  */
 export function desktopPresentationProduct(args: readonly string[]): DesktopProduct {
@@ -32,7 +32,7 @@ export function desktopPresentationProduct(args: readonly string[]): DesktopProd
  * Apply the installed product name to locale-owned native welcome messages.
  * @param locale - Selected Desktop language and messages.
  * @param product - Installed product whose name appears on the welcome surface.
- * @returns The original Harness locale, or JingWork welcome copy without mutating a dictionary.
+ * @returns The original Harness locale, or 小竞同学 welcome copy without mutating a dictionary.
  */
 export function desktopWelcomeLocale(locale: DesktopLocale, product: DesktopProduct): DesktopLocale {
   if (product === 'harness') return locale
@@ -44,7 +44,7 @@ export function desktopWelcomeLocale(locale: DesktopLocale, product: DesktopProd
       welcomeTitle: name,
       welcomeBrand: name,
       welcomeTaglineBrand: name,
-      welcomeKeyDescription: locale.messages.welcomeKeyDescription.replaceAll('DeepSeek Harness', 'JingWork').replaceAll('Harness', 'JingWork'),
+      welcomeKeyDescription: locale.messages.welcomeKeyDescription.replaceAll('DeepSeek Harness', '小竞同学').replaceAll('Harness', '小竞同学'),
     },
   }
 }

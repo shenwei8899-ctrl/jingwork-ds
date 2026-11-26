@@ -1,0 +1,7 @@
+- region "User-shared skills":
+  - heading "User-shared skills" [level=3]
+  - button "Refresh"
+  - paragraph: Approved user-shared skills are visible to all signed-in users. Selected skills are saved with the agent.
+  - checkbox "Shared meeting notes Summarize conclusions, owners and due dates for the whole team." [checked]
+  - strong: Shared meeting notes
+  - text: Summarize conclusions, owners and due dates for the whole team.

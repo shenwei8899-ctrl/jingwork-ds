@@ -1,0 +1,590 @@
+[
+  {
+    "slug": "client-intel-report",
+    "source": "client-intel-report-1.0.0.zip",
+    "sha256": "2b9597bb8f9244936d693c5f011b1854ca1f7685f843b46c6a5a09c3291a2955",
+    "normalizedManifest": true,
+    "resources": 11
+  },
+  {
+    "slug": "company-dossier-builder",
+    "source": "company-dossier-builder-20261013.010108.zip",
+    "sha256": "eb30aa7cce8b5d21f3a7ef6c529e7d871022315d31ab6973b054b7b18b0bfb1e",
+    "normalizedManifest": true,
+    "resources": 6
+  },
+  {
+    "slug": "customer-info-collector",
+    "source": "customer-info-collector-2.0.0.zip",
+    "sha256": "947bfe66f92879161d8d6863977d43538fe1328bc0f83e6fca3d02a0168562e2",
+    "normalizedManifest": true,
+    "resources": 8
+  },
+  {
+    "slug": "customer-lead-intel",
+    "source": "customer-lead-intel-20261014.021656.zip",
+    "sha256": "b5d2ba92130a2cdf9f2d838c9b6d7c89abc2fe8e3155de919ec67d6d7ad3fd84",
+    "normalizedManifest": false,
+    "resources": 10
+  },
+  {
+    "slug": "hunan-medical-ad-leads",
+    "source": "hunan-medical-ad-leads-20261013.021314.zip",
+    "sha256": "37d3fd199b331ee05676bf5ab12612864413463ccd8e56b30a714b01ea77a781",
+    "normalizedManifest": true,
+    "resources": 7
+  },
+  {
+    "slug": "medical-customer-prospect-research",
+    "source": "medical-customer-prospect-research-20261013.021709.zip",
+    "sha256": "757eb0b5471aeef050d98c4ccca3e888525d99287fbe0a1ccd98ef703adaea27",
+    "normalizedManifest": false,
+    "resources": 5
+  },
+  {
+    "slug": "prospect-signal-mining",
+    "source": "prospect-signal-mining-0.1.0.zip",
+    "sha256": "609e7d2635fb19ea7b2ce2b66c1e7979db3f264e0eb413afab9945505029e6fd",
+    "normalizedManifest": true,
+    "resources": 15
+  },
+  {
+    "slug": "sales-crm-followup-plan",
+    "source": "sales-crm-followup-plan-1.0.0.zip",
+    "sha256": "596b292a006a32bbd45765c2f189dd5fac20fab5facc9e6e113613512f103226",
+    "normalizedManifest": true,
+    "resources": 5
+  },
+  {
+    "slug": "sales-first-visit-summary",
+    "source": "sales-first-visit-summary-1.1.0.zip",
+    "sha256": "951a37f31c42c5bd1e7aaa61e0a3f166d1d2a239a8d6e2600feba89a8c78da46",
+    "normalizedManifest": true,
+    "resources": 7
+  },
+  {
+    "slug": "sales-pro",
+    "source": "sales-pro-2.0.0.zip",
+    "sha256": "d088d5d0d2c8fe05514f727364c3fa6ba0d635d6e0b695c5f6cd8acab7fdd30d",
+    "normalizedManifest": true,
+    "resources": 35
+  },
+  {
+    "slug": "sales-visit-deck",
+    "source": "sales-visit-deck-20261014.091121.zip",
+    "sha256": "efaadc9df0205fcab66657b8aba0cba1e3c30a7e59bbf67ac2e232ca57ffda61",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "sales-coach",
+    "source": "销售教练-skill-1.0.1.zip",
+    "sha256": "9fe3942b1056d60bc892908e7b6df9731a5cc74a1ef56374b2d47fc847eb5370",
+    "normalizedManifest": true,
+    "resources": 4
+  },
+  {
+    "slug": "geo-account-optimization-plan",
+    "source": "geo-account-optimization-plan-0.1.0.zip",
+    "sha256": "a77e45959daa162b7c31d80adf5e512d8f58a6b5af002371cc5d88af753941b6",
+    "normalizedManifest": true,
+    "resources": 3
+  },
+  {
+    "slug": "geo-audit-report",
+    "source": "geo-audit-report-20260828.011333.zip",
+    "sha256": "a80be3a1a96f9afe193d963a49cf433107c97622a62383623716ec6bb6720712",
+    "normalizedManifest": true,
+    "resources": 5
+  },
+  {
+    "slug": "geo-client-proposal",
+    "source": "geo-client-proposal-20261013.093113.zip",
+    "sha256": "d23bd12d2321dc47b01132c17f41aebe7beb2b7e833cfbec0a2a08570e60f627",
+    "normalizedManifest": true,
+    "resources": 6
+  },
+  {
+    "slug": "geo-competitor-intel-analyzer",
+    "source": "geo-competitor-intel-analyzer-20261015.032810.zip",
+    "sha256": "2e4707cc7d64707668627828834f371fb8616f9e834bdc5230373288b7f845f9",
+    "normalizedManifest": true,
+    "resources": 17
+  },
+  {
+    "slug": "geo-competitor-radar",
+    "source": "geo-competitor-radar-1.1.0.zip",
+    "sha256": "5327f9230de0e8d235b579560f4a0c4fc2f2d596b9855219248485bb404c5af2",
+    "normalizedManifest": true,
+    "resources": 6
+  },
+  {
+    "slug": "geo-customer-collector",
+    "source": "geo-customer-collector-20261010.102329.zip",
+    "sha256": "198ce5747b98fc279691a2027d7a365fe082be737618893a617377d61f6eda50",
+    "normalizedManifest": true,
+    "resources": 5
+  },
+  {
+    "slug": "geo-customer-intel",
+    "source": "geo-customer-intel-20261010.095356.zip",
+    "sha256": "902a40182d2a5f5add6883c406030802af008fba661d6e3cccc3636492ece637",
+    "normalizedManifest": true,
+    "resources": 8
+  },
+  {
+    "slug": "geo-customer-intel-monitor",
+    "source": "geo-customer-intel-monitor-0.4.0.zip",
+    "sha256": "7f2498569e1526e0f9411a6041cd130a8274aef0f75752be8e5e0a21a85a9b2d",
+    "normalizedManifest": true,
+    "resources": 28
+  },
+  {
+    "slug": "geo-diagnosis-calendar",
+    "source": "geo-diagnosis-calendar-20261014.032815.zip",
+    "sha256": "c9dcc5d47ee646bde130424ad1a93dfa67d113d1b518a8039349adb2eb2969e9",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "geo-industry-proposal",
+    "source": "geo-industry-proposal-20261014.032147.zip",
+    "sha256": "d0d4c0f08e0f9f853a60b484c54cc84ec30428199bbff3f6b15475bdf1d4db73",
+    "normalizedManifest": true,
+    "resources": 3
+  },
+  {
+    "slug": "geo-industry-sales-script",
+    "source": "geo-industry-sales-script-20261014.020018.zip",
+    "sha256": "0e78f2efad8944d1c946363b398e1c6f5c8de669ba6279733bdc54ee100de6a6",
+    "normalizedManifest": true,
+    "resources": 12
+  },
+  {
+    "slug": "geo-intent-training-word-expansion",
+    "source": "geo-intent-training-word-expansion-0.2.0.zip",
+    "sha256": "c2e2ccd2813cb86d06bf7f38454332173e62ca81e10fbe3365adccdbada8efd0",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "geo-monthly-report",
+    "source": "geo-monthly-report-20261029.101924.zip",
+    "sha256": "91fcff2d4aeabf23b417d105fab9aea1032736847c271dc5a721ab859cc715b2",
+    "normalizedManifest": true,
+    "resources": 11
+  },
+  {
+    "slug": "geo-monthly-report-generator",
+    "source": "geo-monthly-report-generator-20261029.103002.zip",
+    "sha256": "b024e6595788c2382d973ba175324af71a249d63131a614e66365bd15f0796ac",
+    "normalizedManifest": true,
+    "resources": 5
+  },
+  {
+    "slug": "geo-onboarding-doc",
+    "source": "geo-onboarding-doc-20261014.090222.zip",
+    "sha256": "d915ef8a056b75611420a86abdf334d8bbf2d6f874d5335e016d34a16f5b6590",
+    "normalizedManifest": true,
+    "resources": 9
+  },
+  {
+    "slug": "geo-private-domain-content",
+    "source": "geo-private-domain-content-0.1.0.zip",
+    "sha256": "7eadfd5b020a546f2697de352981d858a667c0e08d536cf94ae550fb45a8740d",
+    "normalizedManifest": true,
+    "resources": 9
+  },
+  {
+    "slug": "geo-proposal-generator",
+    "source": "geo-proposal-generator-0.1.0.zip",
+    "sha256": "5cfc66af382b393f1d4499df5ce08189635eefca7c9e88fdf4291f196a8252b9",
+    "normalizedManifest": true,
+    "resources": 8
+  },
+  {
+    "slug": "geo-sales-material",
+    "source": "geo-sales-material-20261014.032410.zip",
+    "sha256": "8007a1a57c6d7edd02fc435ad80b34d39feb5fe7b79c2c1b59f7efa8eff99c31",
+    "normalizedManifest": true,
+    "resources": 4
+  },
+  {
+    "slug": "geo-training-word-builder",
+    "source": "geo-training-word-builder-2.0.0.zip",
+    "sha256": "9f50ef233f5f710882df54698d8898814b3caf0618cf7db05bf9abc44ba0f0de",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "geo-visit-review",
+    "source": "geo-visit-review-20261020.113825.zip",
+    "sha256": "56740daa8ebfb95154042d33ee264535877e97e732c8dd0f73cb32c113a9aedd",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "ad-lead-quality-analysis",
+    "source": "ad-lead-quality-analysis-1.1.0.zip",
+    "sha256": "6d5036bac6d5a06e4dbccceaf30090e2b6b2794a8aee56ea8d82e3ec123f0e44",
+    "normalizedManifest": true,
+    "resources": 22
+  },
+  {
+    "slug": "annual-framework-achievement-monitor",
+    "source": "annual-framework-achievement-monitor-2.0.0.zip",
+    "sha256": "e85f4daca1fa46b722e6fc6c6e6cddcd90ca9729ac447f6174c317ae4124fc91",
+    "normalizedManifest": true,
+    "resources": 5
+  },
+  {
+    "slug": "baidu-search-account-diagnosis",
+    "source": "baidu-search-account-diagnosis-0.2.0-candidate.zip",
+    "sha256": "e1eb846aed38d86b10d8271ea90052ed06c326cb5bcdd9671f08b2d9206ec0f9",
+    "normalizedManifest": true,
+    "resources": 17
+  },
+  {
+    "slug": "baidu-search-ads-batch-report",
+    "source": "baidu-search-ads-batch-report-20261029.102436.zip",
+    "sha256": "016f78af375e471697c4c634f6183f134487dd6b8e3b30d71b92fc3cc8115705",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "baidu-search-daily-report",
+    "source": "baidu-search-daily-report-20261029.101815.zip",
+    "sha256": "9c4be8b4a82af7c71969d14032a16fbb37f1f5bfe25ac525354634f16e6ee5e0",
+    "normalizedManifest": false,
+    "resources": 4
+  },
+  {
+    "slug": "baidu-sem-account-audit",
+    "source": "baidu-sem-account-audit-0.2.0.zip",
+    "sha256": "66d94f1af025df0131d476a77718f3390e708488d5cbbf1493f36428fef3c26d",
+    "normalizedManifest": true,
+    "resources": 8
+  },
+  {
+    "slug": "baidu-sem-account-consumption-daily",
+    "source": "baidu-sem-account-consumption-daily-0.2.zip",
+    "sha256": "bc1f3f81dced054229fa0f973ff286f99c376c47f8bea870a8020aa693dcb259",
+    "normalizedManifest": true,
+    "resources": 12
+  },
+  {
+    "slug": "landing-page-diagnosis",
+    "source": "landing-page-diagnosis-20261029.105420.zip",
+    "sha256": "c44b7d848991b558c62897d85914e33f5585a2d29b78a40c0106e3bc4da523ba",
+    "normalizedManifest": true,
+    "resources": 19
+  },
+  {
+    "slug": "xhs-juguang-weekly-report",
+    "source": "xhs-juguang-weekly-report-20261029.101859.zip",
+    "sha256": "cda63ee17f4a9291e984dab5cc6d42e91744a185f7e6666d4e599df23971f30f",
+    "normalizedManifest": true,
+    "resources": 5
+  },
+  {
+    "slug": "amap-customer-archive",
+    "source": "amap-customer-archive-20261012.104021.zip",
+    "sha256": "1390fdb1a843addce1a42739a28e26989e917c3cfc13bd3e816aeef5544f34a8",
+    "normalizedManifest": true,
+    "resources": 15
+  },
+  {
+    "slug": "dental-custom-proposal-skill",
+    "source": "dental-custom-proposal-skill-0.5.1.zip",
+    "sha256": "c830de9431472a0c5440456681a908a35f41bae6457b26d9ed0f8378a0f86188",
+    "normalizedManifest": true,
+    "resources": 20
+  },
+  {
+    "slug": "gaode-customer-optimization-report",
+    "source": "gaode-customer-optimization-report-0.1.1-candidate.zip",
+    "sha256": "10c1659e0d30c24dec28ecc7131cb8f5d5c7f97b846c5142e3da7becf88a532f",
+    "normalizedManifest": true,
+    "resources": 9
+  },
+  {
+    "slug": "gaode-diamond-exhibition",
+    "source": "gaode-diamond-exhibition-2.1.0.zip",
+    "sha256": "4cf737e8ef34d3fec40b1f499df9a74922c9c1dce56321c1b315ba7031a7848f",
+    "normalizedManifest": true,
+    "resources": 7
+  },
+  {
+    "slug": "gaode-merchant-quotation",
+    "source": "gaode-merchant-quotation-1.0.0.zip",
+    "sha256": "1b34cdbb9d11965b7052ad1fdbc2313c0897d6f23d7da3922ef97b14e6cac928",
+    "normalizedManifest": true,
+    "resources": 18
+  },
+  {
+    "slug": "gaode-ops-metrics-daily",
+    "source": "gaode-ops-metrics-daily-20261103.025400.zip",
+    "sha256": "c2daddb14cc3d0ccbca1e66c7799fa1df6e54a266d31e2e8bbb62680289b6cdc",
+    "normalizedManifest": true,
+    "resources": 4
+  },
+  {
+    "slug": "gaode-partnership-builder",
+    "source": "gaode-partnership-builder-20261010.103457.zip",
+    "sha256": "4982ec12f794a70fe0cf2558bf3ebbddc6ec03d4692aba86e075590cda4a176f",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "gaode-shanghutong-prospect",
+    "source": "gaode-shanghutong-prospect-0.3.3.zip",
+    "sha256": "c473a8d5b53473cda2314290897f59c5ee7758d9b57c37384d73151418f5737c",
+    "normalizedManifest": true,
+    "resources": 4
+  },
+  {
+    "slug": "baidu-feed-tcm-wellness-script",
+    "source": "baidu-feed-tcm-wellness-script-20261029.101848.zip",
+    "sha256": "1b9d41f78dff72d7fc3b592e4fb984cbe940d6461e607547f2592017ef1ed02a",
+    "normalizedManifest": true,
+    "resources": 8
+  },
+  {
+    "slug": "humanizer",
+    "source": "humanizer-4.1.0.zip",
+    "sha256": "1921edcbe3d8f1e2a2790ba41a76dab64fea5fd65f4a8916c574d53c9f6d343e",
+    "normalizedManifest": true,
+    "resources": 4
+  },
+  {
+    "slug": "linkedin-post-formatter",
+    "source": "linkedin-post-formatter-1.0.0.zip",
+    "sha256": "4a64c40ff50b1515db5336e950d968075d7ea6a8145a3a07a9d912a14cabcfee",
+    "normalizedManifest": true,
+    "resources": 3
+  },
+  {
+    "slug": "nanke-feedad-script",
+    "source": "nanke-feedad-script-20261029.101914.zip",
+    "sha256": "f8a3f8f8ac908d191238b4fcc8f86e7a9c85cab0090b034d9e40ab2dd3744391",
+    "normalizedManifest": false,
+    "resources": 6
+  },
+  {
+    "slug": "storytelling-advisor",
+    "source": "storytelling-advisor-1.0.0.zip",
+    "sha256": "85fe73688a7fa55f7c83e0addbd1b81647cbb2780e862cb1d11a0f039eb27099",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "wechat-moments-copywriter",
+    "source": "wechat-moments-copywriter-1.0.1.zip",
+    "sha256": "8041d92301cf6c1029888136f28842fd6d348556a5be4ecdb91072336cdc988f",
+    "normalizedManifest": true,
+    "resources": 6
+  },
+  {
+    "slug": "travel-host-ranking",
+    "source": "travel-host-ranking-20261012.123247.zip",
+    "sha256": "d9a8505c545b13031f49b5e9c38ab2d512fba6c3ff1bad65dbc9a8cad9271b7a",
+    "normalizedManifest": false,
+    "resources": 3
+  },
+  {
+    "slug": "travel-live-host-daily-review-report-kit",
+    "source": "travel-live-host-daily-review-report-kit-20261012.114844.zip",
+    "sha256": "eae74d14a88671b0b3bc76a25521f664e611095ea07109e0eb4aef41b75aa53f",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "travel-live-host-training-kit",
+    "source": "travel-live-host-training-kit-20261012.105652.zip",
+    "sha256": "2cf4201383c97bf9a935191b509af69780dcb036d2662e7af84c656d5d1006f9",
+    "normalizedManifest": true,
+    "resources": 15
+  },
+  {
+    "slug": "daily-standup-journal",
+    "source": "daily-standup-journal-1.0.0.zip",
+    "sha256": "cc1bc0cf515842e5ed7328a3293e1393173f6931a915aed354460ba432ee3880",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "decision-matrix",
+    "source": "decision-matrix-1.0.0.zip",
+    "sha256": "69efd42884234a58fc34bcb1147def4167dc6260cd710d3e7f37ff834652c55b",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "diagram-maker",
+    "source": "diagram-maker-1.0.0.zip",
+    "sha256": "1738fe9dc6f4a426280273ff9fe5e1e1e26eeb6d981cd28be0255cea7190f5a6",
+    "normalizedManifest": true,
+    "resources": 4
+  },
+  {
+    "slug": "excel-match-fill",
+    "source": "excel-match-fill-1.2.0.zip",
+    "sha256": "561153d77b04c6e8dff32c7b3081eba1e4e8dd09266227c036613e9782de9539",
+    "normalizedManifest": true,
+    "resources": 3
+  },
+  {
+    "slug": "meeting-note-summarizer",
+    "source": "meeting-note-summarizer-1.0.0.zip",
+    "sha256": "913eb66929981440f5315dcd74e41f25879c1a8b83d487d55b86e6d144e1bc08",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "smart-charts",
+    "source": "smart-charts-8.4.1.zip",
+    "sha256": "b5211d11ed138fe720f026cff63ac2b047b33497ec1b79f4222602f0a09522e2",
+    "normalizedManifest": true,
+    "resources": 23
+  },
+  {
+    "slug": "tencent-docs",
+    "source": "tencent-docs-1.0.41.zip",
+    "sha256": "dfe7a705009e3f8e78d5968ce6cc0c16e6492e6d7f87c372e2ca392392d305e9",
+    "normalizedManifest": true,
+    "resources": 85
+  },
+  {
+    "slug": "time-blocking-scheduler",
+    "source": "time-blocking-scheduler-1.0.0.zip",
+    "sha256": "8a3367cac7be8c997df3102af742d0fd792d48e4361bc40ea8346af6e1e5113f",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "video-frames",
+    "source": "video-frames-1.0.0.zip",
+    "sha256": "69f74bec760255c789d80e57c425c5c7da481290cebdff199d995975b666b3e7",
+    "normalizedManifest": true,
+    "resources": 3
+  },
+  {
+    "slug": "weather",
+    "source": "weather-1.0.0.zip",
+    "sha256": "34d170fe04f309f5aa6a6aa09c69911f70703676e654b5c669f90fc6d512e6e0",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "ai-scenario-architecture-diagnoser",
+    "source": "ai-scenario-architecture-diagnoser-20261009.014231.zip",
+    "sha256": "4dc3cebcde9b7e63060672935c9a2fa8571b9e9d9936c042dea048dcd2effbdb",
+    "normalizedManifest": true,
+    "resources": 24
+  },
+  {
+    "slug": "enterprise-ai-strategy",
+    "source": "enterprise-ai-strategy-20260828.012656.zip",
+    "sha256": "2e0efd159fe818828b3d803e12359e60e809eec86cb13dfccfb849723ab9c06a",
+    "normalizedManifest": false,
+    "resources": 23
+  },
+  {
+    "slug": "enterprise-work-capability-compiler",
+    "source": "enterprise-work-capability-compiler-20261012.103843.zip",
+    "sha256": "5a2ffd2c6001ac8f96bfd1be5c37285a7d551f8dd2df19f29edc9f74c5577e2d",
+    "normalizedManifest": true,
+    "resources": 15
+  },
+  {
+    "slug": "sop-audit",
+    "source": "sop-audit-20260828.012951.zip",
+    "sha256": "0bc7b7b8efb59dd82329dd726bef1c580e239cda3da472db7a030825cb5dd590",
+    "normalizedManifest": true,
+    "resources": 8
+  },
+  {
+    "slug": "sop-extraction",
+    "source": "sop-extraction-20260828.012919.zip",
+    "sha256": "192ab900c2285240b4051243e6c91abd7207caeab296cdc26f0103613dc8d612",
+    "normalizedManifest": true,
+    "resources": 10
+  },
+  {
+    "slug": "sop-guidance",
+    "source": "sop-guidance-20260828.012903.zip",
+    "sha256": "ae40f6e7995625903d56abe46812d56c59621d3df278ddf9ab49b2a11c09a118",
+    "normalizedManifest": true,
+    "resources": 8
+  },
+  {
+    "slug": "ai-claim-checker",
+    "source": "ai-claim-checker-1.0.0.zip",
+    "sha256": "13cb909926c6182f89fde77ca8039baf868f005c7ef104a39d7540b327ced557",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "exam-ready",
+    "source": "exam-ready-1.0.0.zip",
+    "sha256": "4e5c3927acaefbc7d9bbc161238585aa63d621ffed98967673fab80d6e0571c9",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "homework-completion-chart",
+    "source": "homework-completion-chart-0.1.3.zip",
+    "sha256": "1934e6fe6755cccbfc7d44b3b36bcb8067a8f0d39fd72c4cd2e4d5f107982b10",
+    "normalizedManifest": true,
+    "resources": 7
+  },
+  {
+    "slug": "retrieval-practice-generator",
+    "source": "retrieval-practice-generator-1.0.0.zip",
+    "sha256": "0a2eb8916b5794a3abdb22c6f6daef42b0022f62f2a1676701daddc515acd722",
+    "normalizedManifest": false,
+    "resources": 2
+  },
+  {
+    "slug": "study-strategy-selector",
+    "source": "study-strategy-selector-1.0.0.zip",
+    "sha256": "b908e2ca20f9291b1e9f2aaf73d80332195c7ad411ba2c76929ae8562b840b62",
+    "normalizedManifest": false,
+    "resources": 2
+  },
+  {
+    "slug": "agentguard",
+    "source": "agentguard-1.1.zip",
+    "sha256": "eea96e7eb9b3331ec8e4533c369bf7c151ddb2985927e85e1c3bdef7e68e5074",
+    "normalizedManifest": true,
+    "resources": 13
+  },
+  {
+    "slug": "documentation-writer",
+    "source": "documentation-writer-1.0.0.zip",
+    "sha256": "8ef72543aff22ba9f32fa0691aa35e4eda7a53895e8164673777bdb6f7262e9e",
+    "normalizedManifest": false,
+    "resources": 2
+  },
+  {
+    "slug": "frontend-design",
+    "source": "frontend-design-1.0.0.zip",
+    "sha256": "f475ba6feb903710864dfa60a8b0c5a2bde14cbe368971f559095a1294e5c59c",
+    "normalizedManifest": true,
+    "resources": 2
+  },
+  {
+    "slug": "skill-engineering-ai-reviewer",
+    "source": "skill-engineering-ai-reviewer-20261009.014342.zip",
+    "sha256": "43c1f21a606b07b1537411cade8d20593fafa1a66e57319734fcd6c352692c78",
+    "normalizedManifest": true,
+    "resources": 13
+  },
+  {
+    "slug": "skillhub-hello",
+    "source": "skillhub-hello-1.0.0.zip",
+    "sha256": "e84414bfd49fd4e27315808134adea035cf5489cc9f5b8250d17471ebfd523e4",
+    "normalizedManifest": false,
+    "resources": 4
+  }
+]

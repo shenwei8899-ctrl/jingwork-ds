@@ -8,6 +8,15 @@
     "rewriteRelativeImportExtensions": false
   },
   "include": [
+    "packages/client/ui-workbench/build/jingwork-skills.ts",
+    "apps/web/tests/jingwork-general-agent.e2e.ts",
+    "apps/web/tests/jingwork-default-model.e2e.ts",
+    "apps/web/tests/jingwork-default-key.e2e.ts",
+    "apps/web/tests/jingwork-skill-library.e2e.ts",
+    "apps/web/tests/workbench-zip-upload.e2e.ts",
+    "apps/web/tests/welcome-video.e2e.ts",
+    "apps/web/tests/skill-upload.e2e.ts",
+    "apps/web/tests/workbench-server-skills.e2e.ts",
     "apps/web/tests/super-agent.e2e.ts",
     "apps/web/tests/workbench-skills.e2e.ts",
     "apps/web/tests/workbench.e2e.ts",

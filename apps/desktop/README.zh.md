@@ -2,9 +2,13 @@
 description: "Desktop 在原生应用中运行 Harness 工作区。本参考文档说明应用行为、开发与集成；打包、Windows 签名和发布指南分别维护构建与发布操作。"
 ---
 
-# DeepSeek Harness 桌面端
+# 小竞同学 桌面端
 
 [English](README.md) | 中文
+
+Jingwork 启动时创建账号独立的**竞网知识库**连接器。私有知识库中继使用已登录用户的 IAM 默认 Key 提供临时 MCP 认证，设置 → 企业账号支持主动查看和复制。固定 MCP Authorization 由后端部署配置 `IAM_KNOWLEDGE_AUTHORIZATION` 提供。取 Key 失败可重试，不阻止进入工作区。
+
+同一个带版本校验的启动操作还会自动创建**竞网通用智能体**并绑定知识库连接器，用户可直接开始对话。私有中继向所有 Agent 可用的应用级 provider 提供已发布共享技能元数据和下载，设备加密凭据保留在原生进程。启动时保留其他智能体、连接器及用户明确设置的启停偏好。
 
 ## 概述
 
@@ -43,7 +47,7 @@ Electron 为每个自行启动的 Host 进程生成新的随机凭据。收到�
 
 Desktop 绑定 `127.0.0.1`，即 Electron 为就绪 URL 与 WebSocket 凭据过滤器拨号的地址。WebSocket 流按 Host 监听器使用 `ws:` 或 `wss:`；附加凭据要求 authority 与 scheme 均匹配。
 
-应用菜单第一项“**关于 DeepSeek Harness**”打开 Electron 原生关于面板，展示应用图标、产品名称和当前安装的发布版本。菜单文案跟随桌面壳的语言。macOS 的隐藏、隐藏其他、显示全部和退出条目使用本地化文案，隐藏和退出条目包含 DeepSeek Harness 产品名称。这些条目保留原生动作和快捷键。macOS 从应用包读取图标，因此未打包的开发启动会显示 Electron 图标；Windows 使用随包分发的 PNG。
+应用菜单第一项“**关于 小竞同学**”打开 Electron 原生关于面板，展示应用图标、产品名称和当前安装的发布版本。菜单文案跟随桌面壳的语言。macOS 的隐藏、隐藏其他、显示全部和退出条目使用本地化文案，隐藏和退出条目包含 小竞同学 产品名称。这些条目保留原生动作和快捷键。macOS 从应用包读取图标，因此未打包的开发启动会显示 Electron 图标；Windows 使用随包分发的 PNG。
 
 Desktop 的本地原生目录流程打开绑定应用窗口的 Electron 文件夹对话框，并先恢复、显示和聚焦该窗口。并发请求共用一个对话框；取消不返回路径，失败后可以重试。普通 Web 使用 Host 选择器。浏览模式列出 Host 目录。Linux 缺少 zenity 或 kdialog 时，自动选择使用浏览模式，不使用 Electron 对话框。
 
@@ -79,9 +83,9 @@ Windows 未签名安装包选择 JingWork，携带其登录部署配置，并使
 
 关闭主窗口（macOS 的关闭按钮和 ⌘W；Windows 的 ×、Alt+F4 和任务栏"关闭窗口"）会隐藏窗口；Windows 首次隐藏前需要确认。页面和 Host 继续运行，任务不受影响，下次显示时仍是原来的文档，会话、草稿和滚动位置都保留；macOS 全屏窗口先退出全屏再隐藏。macOS 通过 Dock 图标、再次启动或产品链接（Harness 使用 `dsh://open`，JingWork 使用 `jingwork://open`）找回窗口，Windows 通过托盘找回。最小化行为不变。进入工作区前关闭欢迎窗口，Windows 上走退出流程，macOS 上应用留在 Dock 中且没有窗口。
 
-Windows 在整个运行期间常驻托盘图标。悬停提示为产品名，单击显示并聚焦窗口，右键菜单提供壳语言下的"打开 DeepSeek Harness"和"退出 DeepSeek Harness"。首次隐藏前复用更新弹窗，显示“正在运行的任务不会中断，可在系统托盘中重新打开窗口”和“确认”按钮。确认后隐藏窗口，并在 Electron userData 下写入 `background-close-confirmed`；Esc、关闭弹窗或加载失败均保持主窗口可见，不记录确认。重复关闭请求会聚焦已有壳弹窗。覆盖更新保留标记，卸载删除标记。旧的 `background-notice-shown` 标记不会跳过此确认。关闭窗口不发送系统通知。`pnpm run render:tray-icon` 从 `resources/icon-windows.svg` 生成 DeepSeek Harness 的 `resources/tray-windows.ico`，并从 `resources/icon-jingwork.png` 生成 JingWork 的 `resources/tray-jingwork.ico`，均包含 16、20、24、32、40、48、64 像素图像。Windows 安装包按产品身份将对应文件打包为 `resources/tray.ico`。macOS 不提供菜单栏图标。
+Windows 在整个运行期间常驻托盘图标。悬停提示为产品名，单击显示并聚焦窗口，右键菜单提供壳语言下的"打开 小竞同学"和"退出 小竞同学"。首次隐藏前复用更新弹窗，显示“正在运行的任务不会中断，可在系统托盘中重新打开窗口”和“确认”按钮。确认后隐藏窗口，并在 Electron userData 下写入 `background-close-confirmed`；Esc、关闭弹窗或加载失败均保持主窗口可见，不记录确认。重复关闭请求会聚焦已有壳弹窗。覆盖更新保留标记，卸载删除标记。旧的 `background-notice-shown` 标记不会跳过此确认。关闭窗口不发送系统通知。`pnpm run render:tray-icon` 从 `resources/icon-windows.svg` 生成 小竞同学 的 `resources/tray-windows.ico`，并从 `resources/icon-jingwork.png` 生成 JingWork 的 `resources/tray-jingwork.ico`，均包含 16、20、24、32、40、48、64 像素图像。Windows 安装包按产品身份将对应文件打包为 `resources/tray.ico`。macOS 不提供菜单栏图标。
 
-所有普通退出入口——⌘Q、应用菜单、Dock 菜单、Windows 托盘和标题栏"应用程序"菜单，以及关闭欢迎窗口引起的退出——都先向 Host 查询退出会中断什么。Host 通过私有 IPC 通道回答两项事实：与更新重启检查同一口径的运行中任务（运行中的 agent，包括子代理和等待审批的回合、排队消息、运行中或停止中的后台任务），以及本次运行中已加载会话里由 `workspace/session-activity` 的 `schedule` family 报告的已挂定时器的提醒。两项都没有时直接退出，不弹框。否则弹出一个没有父窗口的原生消息框——隐藏的窗口保持隐藏——JingWork 的标题为**退出 JingWork？**，Harness 的标题为**退出 DeepSeek Harness？**，正文为三种本地化说明之一：正在运行的任务将会中断、应用关闭期间定时任务不会运行，或两者兼有。"退出"是默认按钮，Esc 等同"取消"；macOS 上"取消"在"退出"左侧，Windows 上"退出"在"取消"左侧，Windows 任务对话框显示应用图标且不跟随应用主题、始终为浅色。Host 尚未就绪或已失败时不可能有任务在跑，直接退出。查询失败或 Host 超过两秒截止时间未答复，按运行中任务处理。弹框打开期间，再次请求退出只会并入同一弹框而不叠加新弹框（macOS 上还会把它提到前面；Electron 不暴露 Windows 任务对话框的句柄）；任务开始或结束不会改变文案；点"退出"不再重新查询即停止应用；点"取消"不发生任何变化。取消由关闭欢迎窗口引起的退出时，欢迎窗口会重新显示。
+所有普通退出入口——⌘Q、应用菜单、Dock 菜单、Windows 托盘和标题栏"应用程序"菜单，以及关闭欢迎窗口引起的退出——都先向 Host 查询退出会中断什么。Host 通过私有 IPC 通道回答两项事实：与更新重启检查同一口径的运行中任务（运行中的 agent，包括子代理和等待审批的回合、排队消息、运行中或停止中的后台任务），以及本次运行中已加载会话里由 `workspace/session-activity` 的 `schedule` family 报告的已挂定时器的提醒。两项都没有时直接退出，不弹框。否则弹出一个没有父窗口的原生消息框——隐藏的窗口保持隐藏——JingWork 的标题为**退出 JingWork？**，Harness 的标题为**退出 小竞同学？**，正文为三种本地化说明之一：正在运行的任务将会中断、应用关闭期间定时任务不会运行，或两者兼有。"退出"是默认按钮，Esc 等同"取消"；macOS 上"取消"在"退出"左侧，Windows 上"退出"在"取消"左侧，Windows 任务对话框显示应用图标且不跟随应用主题、始终为浅色。Host 尚未就绪或已失败时不可能有任务在跑，直接退出。查询失败或 Host 超过两秒截止时间未答复，按运行中任务处理。弹框打开期间，再次请求退出只会并入同一弹框而不叠加新弹框（macOS 上还会把它提到前面；Electron 不暴露 Windows 任务对话框的句柄）；任务开始或结束不会改变文案；点"退出"不再重新查询即停止应用；点"取消"不发生任何变化。取消由关闭欢迎窗口引起的退出时，欢迎窗口会重新显示。
 
 强制更新的安装确认在 Windows 上额外显示等待提示，macOS 只显示简短的重启说明。
 
@@ -119,7 +123,7 @@ Desktop 从 ASAR 内技能包的 assets 读取 [Office 技能](../../packages/sk
 
 Desktop 私有的 `runtime/bin` 目录仅添加到包安装进程，不进入 PTC 和 agent shell 从 Host 继承的 PATH。该工具不修改 PATH、环境变量或用户包管理器配置。pnpm 的全局包、命令入口和 store 保留自身默认值及用户设置，包括环境不支持全局安装时的原生错误。不提供独立依赖更新器。[第一方 Runtime 决策](../../.agents/notes/implemented/feature/2026-09-14-desktop-primary-runtime.zh.md)记录这些选择。
 
-Node 准备内置解释器和 Python 库，无需系统 Python 或 pip。[下载锁](../../scripts/primary-runtime/lock.json)固定解释器压缩包、Python 分发包版本及目标平台 wheel 的 URL 和哈希；共享构建器从根开发依赖中解析 pnpm 固定版本。测试检查根 package-manager 版本和 Desktop 固定版本保持一致。每个目标的 wheel 文件名必须与分发包版本一致。所选目标、wheel 记录及分发包映射内部的键顺序，以及 wheel 条目顺序都会影响产物身份，编辑时须保留；锁文件顶层键的顺序不影响该身份。库 wheel 解压到 site-packages，各 wheel 的 `.data/scripts` 目录保留辅助文件，不生成命令行包装器。其他安装方案会被拒绝。macOS 只对版本化 Python 可执行文件签名一次，在外部资源及安装副本中保留[两个解释器别名](../../packages/skill/tool-workspace-dependencies/README.zh.md)。POSIX 本机目标检查要求解释器别名为相对链接。所有本机目标检查验证命令名、子进程执行及包含 pip 的 venv，并在清理暂存目录后以及 macOS 签名后验证锁定 wheel 的集合与版本，允许解释器自带的 pip，并检查 Python 版本、Office 文档读写和依赖完整性，不写入字节码。独立 Node 可执行文件获得 V8 所需的 JIT 权限；x64 目标还获得 `com.apple.security.cs.allow-unsigned-executable-memory`，允许可执行代码页，包括在 Rosetta 下运行时。ARM64 Node 和 Office 辅助程序保留仅 JIT 权限。跨目标执行和签名安装需要对应的发布主机。`dev:desktop` 和 `start:desktop` 都会在启动 Electron 前准备 `.desktop-build/targets/<target>/runtime/primary-runtime`；首次准备可能需要下载锁定的依赖。准备未完成时，启动命令不能报告成功退出。
+Node 准备内置解释器和 Python 库，无需系统 Python 或 pip。[下载锁](../../scripts/primary-runtime/lock.json)固定解释器压缩包、Python 分发包版本及目标平台 wheel 的 URL 和哈希；共享构建器从根开发依赖中解析 pnpm 固定版本。测试检查根 package-manager 版本和 Desktop 固定版本保持一致。Node 归档校验值及其带版本的根目录须与声明的 Node 版本一致。每个目标的 wheel 文件名必须与分发包版本一致。所选目标、wheel 记录及分发包映射内部的键顺序，以及 wheel 条目顺序都会影响产物身份，编辑时须保留；锁文件顶层键的顺序不影响该身份。库 wheel 解压到 site-packages，各 wheel 的 `.data/scripts` 目录保留辅助文件，不生成命令行包装器。其他安装方案会被拒绝。macOS 只对版本化 Python 可执行文件签名一次，在外部资源及安装副本中保留[两个解释器别名](../../packages/skill/tool-workspace-dependencies/README.zh.md)。POSIX 本机目标检查要求解释器别名为相对链接。所有本机目标检查验证命令名、子进程执行及包含 pip 的 venv，并在清理暂存目录后以及 macOS 签名后验证锁定 wheel 的集合与版本，允许解释器自带的 pip，并检查 Python 版本、Office 文档读写和依赖完整性，不写入字节码。独立 Node 可执行文件获得 V8 所需的 JIT 权限；x64 目标还获得 `com.apple.security.cs.allow-unsigned-executable-memory`，允许可执行代码页，包括在 Rosetta 下运行时。ARM64 Node 和 Office 辅助程序保留仅 JIT 权限。跨目标执行和签名安装需要对应的发布主机。`dev:desktop` 和 `start:desktop` 都会在启动 Electron 前准备 `.desktop-build/targets/<target>/runtime/primary-runtime`；首次准备可能需要下载锁定的依赖。准备未完成时，启动命令不能报告成功退出。
 
 Desktop/SDK 共享运行时构建器在复制或签名产物前，裁剪 NumPy 和 pandas 下名为 `tests` 的目录，并移除各分发包 `RECORD` 中对应的记录。它保留 `numpy.testing`、`pandas.testing`、`pandas._testing`、原生扩展和许可证。完整上游测试套件不可用；本机检查验证保留的 testing API、测试目录已移除，以及清单所列文件存在。
 
@@ -150,6 +154,8 @@ Welcome 加载共享 Toast 的配色和阴影变量，挂载在 body 下的通�
 <a id="installation-ownership"></a>
 
 ## 安装归属
+
+JingWork 产品显示为**小竞同学**，继续沿用产品标记、应用 ID、终端命令和私人数据路径。macOS 应用包名称为 `小竞同学.app`，Windows 可执行文件继续使用 `JingWork.exe`。替换现有应用时请参阅[更名升级说明](../../docs/upgrade-guide/v0.2.3-alpha.2/xiaojing-product-name/guide.zh.md)。
 
 JingWork macOS 安装包使用应用 ID `com.jingwork.desktop`，可与 DeepSeek Harness 同时运行。JingWork 将 Electron 浏览器数据、原生设置和实例锁存储在 `~/Library/Application Support/JingWork` 下。其 Host 和已安装的 `jingwork` 命令使用 `~/.jingwork` 保存会话、设置、凭据、profile 和插件，使用 `~/.jingwork/agents` 保存全局技能与指令。启动流程在读取设置或获取实例锁前选择这些产品目录，并覆盖继承的 `DSH_HOME` 与 `DSH_AGENTS_HOME`。首次启动会创建全新的本地数据。两个应用选择同一个项目目录时，该目录中的文件属于共享的文件系统内容。
 
@@ -340,7 +346,7 @@ JingWork 安装包包含 `resources/jingwork-login.json`，指向企业平台 `/
 
 Skill 提交、已批准目录与下载通过专用 IPC 使用原生 IAM 设备凭据。助理的本地配置保存成功后才提交上传内容，提交请求至少等待 60 秒以完成静态扫描。安装前重新检查服务器发布状态，再保存本地副本。
 
-桌面端在启动、模型设置页刷新及已登录工作区运行期间每 30 秒读取企业模型目录。每次同步成功后，以服务端当前目录及文本、图片输入能力替换本地保存的企业模型列表。JingWork 模型通过私有本地转发调用，转发使用每进程随机令牌，原生代码为网关请求附加绑定 IAM 会话的设备凭据。供应商密钥保存在服务端。用户可将服务端模型设为新会话默认模型，或通过已有会话输入框的模型选择器切换。
+桌面端在启动、模型设置页刷新及已登录工作区运行期间每 30 秒读取企业模型目录。每次同步成功后，以服务端当前目录及文本、图片输入能力替换本地保存的企业模型列表。JingWork 模型通过私有本地转发调用，转发使用每进程随机令牌，原生代码为网关请求附加绑定 IAM 会话的设备凭据。供应商密钥保存在服务端。同步保留仍可用的默认模型；否则，企业目录非空时自动将管理员推荐模型保存为新会话默认模型，推荐未配置或不可用时使用目录中的第一个模型。用户仍可通过输入框切换模型；已有会话的模型选择保持不变。
 
 桌面端登录后，将已提交的用户消息文本和 AI 回复文本同步到 Jingwork 的 `/api/system/conversation-logs/sync` 接口。工作区在 `userData/accounts/<部署与用户标识的 SHA-256>/harness` 内按账号保存会话、设置、凭据及技能。切换账号通过完整重启重新选择目录；旧共享目录需核对归属后迁移。后台通过原生凭据确定用户。设备和来源事件标识在重试及重启后保持稳定，只有后台确认批次后才推进本地确认进度。后台对话日志页面随后可按用户、智能体和会话筛选消息副本。附件、思考过程、系统上下文、工具结果和子智能体会话不参与同步。
 

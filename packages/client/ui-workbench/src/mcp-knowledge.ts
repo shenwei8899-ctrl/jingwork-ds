@@ -4,7 +4,47 @@ import z from '@deepseek-ai/schemastery'
 import { z as json } from 'zod'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { customConnectorHeaders } from './custom-connector.ts'
+
+/** Available catalog and retrieval operations in the legacy Know or Linker gateway protocol. */
+export interface KnowledgeTools {
+  catalog: { name: string; arguments: Record<string, string | boolean> } | undefined
+  query: 'know_query_kb' | 'know_read_create_databases_query' | undefined
+}
+
+/** Resolve supported knowledge operations without requesting administrator catalog scope.
+ * @param names Discovered MCP tool names.
+ * @returns Available knowledge operations; missing operations remain undefined.
+ */
+export function resolveKnowledgeTools(names: ReadonlySet<string>): KnowledgeTools {
+  return {
+    catalog: names.has('know_list_kb')
+      ? { name: 'know_list_kb', arguments: { include_stats: false } }
+      : names.has('know_read_list_databases')
+        ? { name: 'know_read_list_databases', arguments: { scope: 'user' } }
+        : undefined,
+    query: names.has('know_query_kb') ? 'know_query_kb'
+      : names.has('know_read_create_databases_query') ? 'know_read_create_databases_query' : undefined,
+  }
+}
+
+/** Discover knowledge operations across every MCP tool-list page.
+ * @param client Connected MCP client.
+ * @param timeoutMs Per-request time limit.
+ * @param signal Operation cancellation.
+ * @returns Supported catalog and query operations.
+ */
+export async function discoverKnowledgeTools(client: Client, timeoutMs: number, signal: AbortSignal): Promise<KnowledgeTools> {
+  const names = new Set<string>()
+  let cursor: string | undefined
+  do {
+    const page = await client.listTools({ cursor }, { signal, timeout: timeoutMs })
+    for (const tool of page.tools) names.add(tool.name)
+    cursor = page.nextCursor
+  } while (cursor)
+  return resolveKnowledgeTools(names)
+}
 
 /** Connection settings and per-agent knowledge allowlist. */
 export interface Config {
@@ -53,7 +93,7 @@ export async function withKnowledgeClient<T>(
   const endpoint = new URL(url)
   if (!['http:', 'https:'].includes(endpoint.protocol)) throw new Error('Knowledge MCP requires HTTP')
   const combined = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
-  const headers = await customConnectorHeaders(ctx, slug)
+  const headers = await customConnectorHeaders(ctx, slug, url)
   const client = new Client({ name: 'jingwork-knowledge', version: '1.0.0' })
   const transport = new StreamableHTTPClientTransport(endpoint, {
     requestInit: { headers },
@@ -79,7 +119,14 @@ export function parseKnowledgeCatalog(result: unknown): { id: string; name: stri
   }).parse(result)
   if (envelope.isError) throw new Error('Knowledge MCP rejected the catalog request')
   let value: unknown = envelope.structuredContent
-  if (value === undefined) value = JSON.parse((envelope.content ?? []).filter(part => part.type === 'text').map(part => part.text ?? '').join('\n'))
+  if (value === undefined) {
+    const text = (envelope.content ?? []).filter(part => part.type === 'text').map(part => part.text ?? '').join('\n').trim()
+    const newline = text.indexOf('\n')
+    // Linker prefixes its JSON with a single tool title line.
+    const body = newline >= 0 && text.slice(0, newline).trimEnd().endsWith('（原始 JSON）：')
+      ? text.slice(newline + 1) : text
+    value = JSON.parse(body)
+  }
   const container = json.object({
     databases: json.unknown().optional(), knowledge_bases: json.unknown().optional(),
     data: json.unknown().optional(), items: json.unknown().optional(),
@@ -113,7 +160,14 @@ export function apply(ctx: Context, config: Config): void {
     async execute(args, exec) {
       if (!config.bases.some(base => base.id === args.kb_id) || typeof args.query !== 'string' || !args.query.trim()) throw new Error('Select an assigned knowledge base and provide a nonempty query')
       return withKnowledgeClient(ctx, config.url, config.serverName, config.timeoutMs, exec.signal, async (client, signal) => {
-        const result = await client.callTool({ name: 'know_query_kb', arguments: { kb_id: args.kb_id, query: args.query } }, { signal, timeout: config.timeoutMs })
+        const tools = await discoverKnowledgeTools(client, config.timeoutMs, signal)
+        if (tools.query === undefined) {
+          throw new HarnessError('The connector does not expose a supported knowledge search tool.', 'WORKBENCH_KNOWLEDGE_UNSUPPORTED')
+        }
+        const result = await client.callTool({
+          name: tools.query,
+          arguments: { kb_id: args.kb_id, query: args.query, ...(tools.query === 'know_read_create_databases_query' ? { meta: {} } : {}) },
+        }, { signal, timeout: config.timeoutMs })
         if (result.isError) throw new Error('Custom knowledge retrieval failed. Check connector access and retry.')
         const content = JSON.stringify(result.structuredContent ?? result.content)
         if (Buffer.byteLength(content, 'utf8') > config.maxBytes) throw new Error('Custom knowledge results exceed the response limit. Narrow the query and retry.')

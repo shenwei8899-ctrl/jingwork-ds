@@ -649,6 +649,12 @@ async function main(product: DesktopProduct): Promise<void> {
           try { await welcomeBackend.syncModels(await jingworkAuth.models(), modelRelay) }
           catch (_error) { console.warn('Enterprise model synchronization failed. Refresh models in Settings to retry.') }
         }
+        if (jingworkAuth !== undefined) {
+          try {
+            await welcomeBackend.syncKnowledgeConnector()
+            await jingworkAuth.defaultKey()
+          } catch (_error) { console.warn('Enterprise knowledge setup is unavailable. Open Account settings to retry.') }
+        }
         analyticsEnabled = await welcomeBackend.analyticsEnabled().catch(() => false)
         if (!reportedLaunch) { reportedLaunch = true; void track('desktop_app_launch', {}) }
         stopAccount?.()
@@ -988,6 +994,12 @@ async function main(product: DesktopProduct): Promise<void> {
   ipcMain.handle(DESKTOP_IPC.jingworkAccount, (event) => {
     assertMainApplication(event)
     return jingworkAuth?.name ?? null
+  })
+  ipcMain.handle(DESKTOP_IPC.jingworkDefaultKey, async (event) => {
+    assertMainApplication(event)
+    if (jingworkAuth === undefined || welcomeBackend === undefined) throw new Error('Enterprise sign-in is required')
+    await welcomeBackend.syncKnowledgeConnector()
+    return (await jingworkAuth.defaultKey()).key
   })
   ipcMain.handle(DESKTOP_IPC.jingworkSignOut, async (event) => {
     assertMainApplication(event)

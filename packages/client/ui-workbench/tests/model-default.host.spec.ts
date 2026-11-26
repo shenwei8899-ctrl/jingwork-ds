@@ -9,6 +9,7 @@ it('records the selected assistant model for fresh Sessions and preserves existi
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   ctx.provide('settings', { configure: () => () => {} } as never)
+  ctx.provide('dshHomePath', (...parts) => parts.join('/'))
   ctx.provide('agentPresets', {
     register: async () => async () => {},
     composedPreset: () => 'workbench-assistant',

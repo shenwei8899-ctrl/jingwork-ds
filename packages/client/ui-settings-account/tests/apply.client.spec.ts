@@ -674,6 +674,8 @@ for (const product of ['harness', 'jingwork'] as const) it(`uses the native Jing
     import('../src/client/JingworkAccountMenu.tsx').JingworkAccountMenuInjected
   await vi.waitFor(() => { expect(injected.hooks.identity.getSnapshot()).toBe('jingwork-user') })
   expect(injected.guideAvailable).toBe(product === 'jingwork')
+  expect(c.ctx.accountUi.getSnapshot()).toEqual({ view: undefined, failed: false })
+  expect(c.mock.remote.account.getNotifications).not.toHaveBeenCalled()
   expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.component === AccountPlatformHost)).toBe(false)
   expect(platformHostEntry(c)).toBeUndefined()
   await injected.signOut()

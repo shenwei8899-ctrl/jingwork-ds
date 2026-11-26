@@ -1,5 +1,5 @@
 /**
- * Package images under `src/client/assets/`: the client build preset replaces
+ * Package assets under `src/client/assets/`: the client build preset replaces
  * each import with the asset's document-relative, content-revisioned URL.
  * The module names mirror the supported extensions of the client-modules
  * asset format.
@@ -25,6 +25,21 @@ declare module '*.jpg' {
 }
 
 declare module '*.jpeg' {
+  const url: string
+  export default url
+}
+
+declare module '*.mp4' {
+  const url: string
+  export default url
+}
+
+declare module '*.webm' {
+  const url: string
+  export default url
+}
+
+declare module '*.zip' {
   const url: string
   export default url
 }

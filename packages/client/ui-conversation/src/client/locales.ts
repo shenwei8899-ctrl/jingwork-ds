@@ -77,7 +77,7 @@ export const zh = {
   'settings.enter.description': '智能体运行时 Enter 键和发送按钮的行为；Cmd/Ctrl+Enter 使用另一行为',
   'settings.enter.queue': '排队发送',
   'settings.enter.steer': '插话发送',
-  'hero.headline': '蓝鲸-你的工作好搭子',
+  'hero.headline': '小竞同学-你的工作好搭子',
   'hero.preview': '内网版',
   'hero.chooseWorkspace': '选择工作区',
   'header.more': '更多操作',

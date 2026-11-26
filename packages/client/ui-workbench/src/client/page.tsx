@@ -34,12 +34,14 @@ import css from './page.module.css'
 import { expertAvatars } from './expert-avatars.ts'
 import type { createAssistantNoticeStore } from './assistant-notice.tsx'
 import { Connectors } from './Connectors.tsx'
-import { BuiltinSkills } from './BuiltinSkills.tsx'
+import { SkillLibraries } from './SkillLibraries.tsx'
 
 /** Commands and observable data injected by the plugin registration. */
 export interface WorkbenchFace {
   /** Submit a local immutable version for enterprise review when native login is configured. */
   submitSkill?: (skill: WorkbenchSkill) => Promise<WorkbenchKey>
+  /** Read a currently approved complete version for an editor draft; rejects if unavailable. */
+  downloadServerSkill?: (id: ServerSkillId) => Promise<WorkbenchSkill>
   /** Download an approved version and save it with a local Settings revision fence. */
   installServerSkill?: (id: ServerSkillId, revision: number | undefined) => Promise<WorkbenchKey | null>
   page: 'assistants' | 'experts' | 'capabilities' | 'library'
@@ -56,6 +58,7 @@ export interface WorkbenchFace {
   setEnabled: WorkbenchController['setEnabled']
   setDefault: (slug: string) => Promise<WorkbenchKey | null>
   load: WorkbenchController['load']
+  refreshServerSkills: WorkbenchController['loadServerSkills']
   loadLibrary: WorkbenchController['loadLibrary']
   save: WorkbenchController['save']
   remove: WorkbenchController['remove']
@@ -174,7 +177,8 @@ export function WorkbenchPage(props: PageProps) {
   const submit = () => {
     if (!editing) return
     let entity = editing.entity
-    if (!entity.name.trim() || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(entity.slug)) {
+    const validSlug = ('content' in entity ? /^[a-z0-9][a-z0-9_-]{0,63}$/u : /^[a-z0-9][a-z0-9_-]{0,31}$/u).test(entity.slug)
+    if (!entity.name.trim() || !validSlug) {
       setError('invalid')
       return
     }
@@ -626,7 +630,12 @@ export function WorkbenchPage(props: PageProps) {
         </div>
       ) : (
         <>
-          {showingSkills && <BuiltinSkills t={t} query={query} />}
+          {showingSkills && <SkillLibraries t={t} query={query} installed={data?.skills ?? []}
+            disabled={busy || !form.writable} install={async (skill) => {
+              const failure = await props.save('skills', skill, undefined, form.revision)
+              if (failure === null) props.actions.show('serverSkillInstalled', true)
+              return failure
+            }} />}
           {showingSkills && catalog.serverSkills !== undefined && (
             <section className={css.skillCatalog} aria-label={t('serverSkills')}>
               <div className={css.skillSectionHeader}><h2>{t('serverSkills')}</h2></div>
@@ -818,6 +827,7 @@ export function WorkbenchPage(props: PageProps) {
               {t('slug')}
               <Input
                 value={edit.slug}
+                disabled={'content' in edit && edit.package !== undefined}
                 onChange={(e) => {
                   update({ slug: e.target.value })
                 }}

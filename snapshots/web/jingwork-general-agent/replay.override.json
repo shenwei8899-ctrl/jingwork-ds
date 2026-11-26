@@ -1,0 +1,25 @@
+[
+  {
+    "kind": "chunks",
+    "chunks": [
+      { "type": "block-start", "index": 0, "blockType": "tool-call" },
+      { "type": "block-end", "index": 0, "block": {
+        "type": "tool-call", "id": "load-published-demo", "name": "skill", "arguments": "{\"name\":\"published-demo\"}"
+      } },
+      { "type": "block-start", "index": 1, "blockType": "tool-call" },
+      { "type": "block-end", "index": 1, "block": {
+        "type": "tool-call", "id": "load-bundled-meeting", "name": "skill", "arguments": "{\"name\":\"meeting-note-summarizer\"}"
+      } },
+      { "type": "finish", "reason": { "kind": "tool-calls" } }
+    ]
+  },
+  {
+    "kind": "chunks",
+    "chunks": [
+      { "type": "block-start", "index": 0, "blockType": "text" },
+      { "type": "text-delta", "index": 0, "text": "共享技能已加载，可按任务需要读取配套参考资料。" },
+      { "type": "block-end", "index": 0, "block": { "type": "text", "text": "共享技能已加载，可按任务需要读取配套参考资料。" } },
+      { "type": "finish", "reason": { "kind": "stop" } }
+    ]
+  }
+]

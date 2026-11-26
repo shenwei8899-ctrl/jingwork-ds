@@ -1,5 +1,5 @@
 /** Assistant catalog and one revision-fenced creation and editing wizard. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   Button,
   writeClipboard,
@@ -29,7 +29,7 @@ import {
   IconPinOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
-import type { Expert, ExpertCategory, WorkbenchSkill } from '../types.ts'
+import type { Expert, ExpertCategory, ServerSkillId, WorkbenchSkill } from '../types.ts'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import { AGENT_TOOL_GROUPS } from '../agent-options.ts'
 import { CustomKnowledge } from './CustomKnowledge.tsx'
@@ -44,6 +44,7 @@ import css from './assistants.module.css'
 import { builtinSkills } from './builtin-skills.ts'
 import { BUILTIN_SKILL_COPY } from './builtin-skill-copy.ts'
 import { parseUploadedSkill } from './skill-upload.ts'
+import { SKILL_PACKAGE_LIMITS, SkillPackageError, type SkillPackageCode } from '../skill-package.ts'
 import jingworkAgent from './assets/jingwork-agent.png'
 import { expertAvatars } from './expert-avatars.ts'
 
@@ -57,6 +58,7 @@ type Editor = {
   draft: Expert
   importedSkills: WorkbenchSkill[]
   uploadedSkillSlugs: string[]
+  sharedSkillVersions: { id: ServerSkillId; slug: string }[]
   original: string | undefined
   revision: number | undefined
   step: WizardStep
@@ -84,6 +86,8 @@ export function AssistantsPage(props: Props) {
   const [deleting, setDeleting] = useState<Expert | null>(null)
   const [error, setError] = useState<WorkbenchKey | null>(null)
   const [busy, setBusy] = useState(false)
+  const skillUploadGuideId = useId()
+  const [sharedPending, setSharedPending] = useState<ServerSkillId | null>(null)
   const [highlight, setHighlight] = useState<string | null>(null)
   const editorGeneration = useRef(0)
   const nameField = useRef<HTMLInputElement>(null)
@@ -103,12 +107,17 @@ export function AssistantsPage(props: Props) {
   useEffect(() => {
     void props.load()
   }, [props.load])
+  useEffect(() => {
+    if (editor?.step === 3 && props.downloadServerSkill) void props.refreshServerSkills()
+  }, [editor?.step, props.refreshServerSkills, props.downloadServerSkill])
   const configuredAgents = (form.value?.experts ?? []).map(resolveExpert)
   const agents = catalog.enterprise === undefined ? configuredAgents : [
     ...configuredAgents.filter(agent => agent.category !== 'enterprise'),
     ...catalog.enterprise.map(resolveExpert),
   ]
+  const general = agents.filter(agent => agent.category === 'builtin' && agent.slug === 'jingwork-general')
   const builtin = [
+    ...general,
     ...EXPERT_TEMPLATES.map(
       template =>
         agents.find(agent => agent.slug === template.slug && agent.category === 'builtin') ??
@@ -116,12 +125,15 @@ export function AssistantsPage(props: Props) {
     ),
     ...agents.filter(
       agent =>
-        agent.category === 'builtin' && !EXPERT_TEMPLATES.some(template => template.slug === agent.slug),
+        agent.category === 'builtin' && agent.slug !== 'jingwork-general'
+        && !EXPERT_TEMPLATES.some(template => template.slug === agent.slug),
     ),
   ]
-  const rows = (category === 'builtin' ? builtin : agents).filter(
+  const personal = [...general, ...agents.filter(agent => agent.category === 'personal')]
+  const categoryAgents = category === 'builtin' ? builtin
+    : category === 'personal' ? personal : agents.filter(agent => agent.category === category)
+  const rows = categoryAgents.filter(
     agent =>
-      agent.category === category &&
       `${agent.name} ${agent.description} ${agent.slug}`
         .toLocaleLowerCase()
         .includes(query.trim().toLocaleLowerCase()),
@@ -145,6 +157,9 @@ export function AssistantsPage(props: Props) {
     ...savedSkills.filter(skill => !systemSkills.some(system => system.slug === skill.slug)),
   ]
   const canWrite = form.writable && !busy
+  const sharedState = props.downloadServerSkill === undefined ? 'sign-in'
+    : catalog.serverSkillsLoading || catalog.serverSkills === undefined ? 'loading'
+      : catalog.serverSkillsError ? 'failed' : 'ready'
   const newId = () => {
     let slug: string
     do {
@@ -189,6 +204,7 @@ export function AssistantsPage(props: Props) {
       draft,
       importedSkills: [],
       uploadedSkillSlugs: [],
+      sharedSkillVersions: [],
       original: editing ? source?.slug : undefined,
       revision: form.revision,
       step: 0,
@@ -199,6 +215,32 @@ export function AssistantsPage(props: Props) {
   const update = (patch: Partial<Expert>) => {
     if (editor) setEditor({ ...editor, draft: { ...editor.draft, ...patch } })
     setError(null)
+  }
+  const selectSharedSkill = async (card: { id: ServerSkillId; slug: string }, selected: boolean) => {
+    if (!editor || !canWrite || !props.downloadServerSkill) return
+    if (!selected) {
+      update({ skills: editor.draft.skills.filter(slug => slug !== card.slug) })
+      return
+    }
+    const generation = editor.generation
+    setBusy(true)
+    setSharedPending(card.id)
+    setError(null)
+    try {
+      const skill = await props.downloadServerSkill(card.id)
+      if (skill.slug !== card.slug) throw new Error('Skill identifier does not match the approved catalog')
+      setEditor(current => current?.generation === generation ? {
+        ...current,
+        importedSkills: [...current.importedSkills.filter(item => item.slug !== skill.slug), skill],
+        sharedSkillVersions: [...current.sharedSkillVersions.filter(item => item.slug !== skill.slug), card],
+        draft: { ...current.draft, skills: [...current.draft.skills.filter(slug => slug !== skill.slug), skill.slug] },
+      } : current)
+    } catch (_error) {
+      if (editorGeneration.current === generation) setError('sharedSkillSelectError')
+    } finally {
+      setSharedPending(null)
+      setBusy(false)
+    }
   }
   const validate = (step: number): boolean => {
     if (!editor) return false
@@ -788,70 +830,122 @@ export function AssistantsPage(props: Props) {
                 {editor.step === 3 && (
                   <>
                     <p className={css.hint}>{t('agentSkillHint')}</p>
-                    <label className={css.skillUpload}>
-                      {t('agentUploadSkill')}
-                      <input
-                        type="file"
-                        accept=".md,text/markdown"
-                        disabled={!canWrite}
-                        onChange={(event) => {
-                          const file = event.target.files?.[0]
-                          event.target.value = ''
-                          if (!file) return
-                          const generation = editor.generation
-                          setBusy(true)
-                          setError(null)
-                          void (async () => {
-                            try {
-                              if (file.size > 262144) throw new Error('Skill file exceeds the upload limit')
-                              const skill = parseUploadedSkill(await file.text(), file.name)
-                              if (skillChoices.some(item => item.slug === skill.slug)) {
-                                if (editorGeneration.current === generation) setError('duplicate')
-                                return
-                              }
-                              setEditor((current) => {
-                                if (current?.generation !== generation) return current
-                                return {
-                                  ...current,
-                                  importedSkills: [...current.importedSkills, skill],
-                                  uploadedSkillSlugs: [...current.uploadedSkillSlugs, skill.slug],
-                                  draft: { ...current.draft, skills: [...current.draft.skills, skill.slug] },
+                    <section className={css.skillSection} aria-label={t('sharedSkills')}>
+                      <div className={css.skillSectionHeader}>
+                        <h3>{t('sharedSkills')}</h3>
+                        {props.downloadServerSkill && <Button variant="outline" disabled={busy || catalog.serverSkillsLoading}
+                          onClick={() => { void props.refreshServerSkills() }}>{t('refresh')}</Button>}
+                      </div>
+                      <p className={css.hint}>{t('sharedSkillsHint')}</p>
+                      {sharedState === 'sign-in' && <p className={css.hint}>{t('sharedSkillsSignIn')}</p>}
+                      {sharedState === 'loading' && (
+                        <div className={css.skillGrid} role="status" aria-label={t('sharedSkillsLoading')}>
+                          <div className={css.sharedSkillSkeleton} aria-hidden="true" />
+                          <div className={css.sharedSkillSkeleton} aria-hidden="true" />
+                        </div>
+                      )}
+                      {sharedState === 'failed' && <p role="alert" className={css.formError}>{t('serverSkillsError')}</p>}
+                      {sharedState === 'ready' && (
+                        <div className={css.skillGrid}>
+                          {catalog.serverSkills?.map((skill) => {
+                            const staged = editor.sharedSkillVersions.some(item => item.slug === skill.slug)
+                            const localExists = !staged && skillChoices.some(item => item.slug === skill.slug)
+                            const selected = draft.skills.includes(skill.slug)
+                              && editor.sharedSkillVersions.some(item => item.id === skill.id)
+                            return <label className={css.option} key={skill.id}>
+                              <input type="checkbox" checked={selected} disabled={!canWrite || localExists}
+                                onChange={(event) => { void selectSharedSkill(skill, event.target.checked) }} />
+                              <span><strong>{skill.name}</strong><small>{skill.description}</small>
+                                {localExists && <small>{t('serverSkillLocalExists')}</small>}
+                                {sharedPending === skill.id && <small role="status">{t('sharedSkillLoading')}</small>}
+                              </span>
+                            </label>
+                          })}
+                          {catalog.serverSkills?.length === 0 && <p className={css.hint}>{t('serverSkillsEmpty')}</p>}
+                        </div>
+                      )}
+                    </section>
+                    <div className={css.skillUploadBlock}>
+                      <label className={css.skillUpload}>
+                        {t('agentUploadSkill')}
+                        <input
+                          type="file"
+                          accept=".zip,application/zip,application/x-zip-compressed"
+                          aria-describedby={skillUploadGuideId}
+                          disabled={!canWrite}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0]
+                            event.target.value = ''
+                            if (!file) return
+                            const generation = editor.generation
+                            setBusy(true)
+                            setError(null)
+                            void (async () => {
+                              try {
+                                if (file.size > SKILL_PACKAGE_LIMITS.compressedBytes) throw new SkillPackageError('SKILL_UPLOAD_LIMIT', 'Skill ZIP exceeds 5 MiB')
+                                const skill = await parseUploadedSkill(new Uint8Array(await file.arrayBuffer()), file.name)
+                                if (skillChoices.some(item => item.slug === skill.slug)) {
+                                  if (editorGeneration.current === generation) setError('duplicate')
+                                  return
                                 }
-                              })
-                            } catch (_error) {
-                              if (editorGeneration.current === generation) setError('agentSkillUploadError')
-                            } finally {
-                              setBusy(false)
-                            }
-                          })()
-                        }}
-                      />
-                    </label>
-                    <div className={css.skillGrid}>
-                      {skillChoices.map(skill => (
-                        <label className={css.option} key={skill.slug}>
-                          <input
-                            type="checkbox"
-                            checked={draft.skills.includes(skill.slug)}
-                            onChange={(event) => {
-                              const selected = event.target.checked
-                              setEditor(current => current && ({
-                                ...current,
-                                importedSkills: selected && !savedSkills.some(item => item.slug === skill.slug)
-                                  ? [...current.importedSkills, skill] : current.importedSkills,
-                                draft: {
-                                  ...current.draft,
-                                  skills: selected ? [...current.draft.skills, skill.slug]
-                                    : current.draft.skills.filter(slug => slug !== skill.slug),
-                                },
-                              }))
-                              setError(null)
-                            }}
-                          />
-                          <span><strong>{skill.name}</strong><small>{skill.description}</small></span>
-                        </label>
-                      ))}
+                                setEditor((current) => {
+                                  if (current?.generation !== generation) return current
+                                  return {
+                                    ...current,
+                                    importedSkills: [...current.importedSkills, skill],
+                                    uploadedSkillSlugs: [...current.uploadedSkillSlugs, skill.slug],
+                                    draft: { ...current.draft, skills: [...current.draft.skills, skill.slug] },
+                                  }
+                                })
+                              } catch (error) {
+                                const keys: Record<SkillPackageCode, WorkbenchKey> = {
+                                  SKILL_UPLOAD_FORMAT: 'skillUploadFormat', SKILL_UPLOAD_ARCHIVE: 'skillUploadArchive',
+                                  SKILL_UPLOAD_LAYOUT: 'skillUploadLayout', SKILL_UPLOAD_METADATA: 'skillUploadMetadata',
+                                  SKILL_UPLOAD_CONTENT: 'skillUploadContent', SKILL_UPLOAD_PATH: 'skillUploadPath', SKILL_UPLOAD_LIMIT: 'skillUploadLimit',
+                                }
+                                if (editorGeneration.current === generation) setError(error instanceof SkillPackageError ? keys[error.code] : 'agentSkillUploadError')
+                              } finally {
+                                setBusy(false)
+                              }
+                            })()
+                          }}
+                        />
+                      </label>
+                      <section id={skillUploadGuideId} aria-label={t('skillUploadRequirements')}
+                        className={`${css.hint} ${css.skillUploadGuide}`}>
+                        <h3>{t('skillUploadRequirements')}</h3>
+                        <p>{t('skillUploadZipHint')}</p>
+                      </section>
                     </div>
+                    <section className={css.skillSection} aria-label={t('agentLocalSkills')}>
+                      <h3>{t('agentLocalSkills')}</h3>
+                      <div className={css.skillGrid}>
+                        {skillChoices.map(skill => (
+                          <label className={css.option} key={skill.slug}>
+                            <input
+                              type="checkbox"
+                              checked={draft.skills.includes(skill.slug)}
+                              disabled={!canWrite}
+                              onChange={(event) => {
+                                const selected = event.target.checked
+                                setEditor(current => current && ({
+                                  ...current,
+                                  importedSkills: selected && !savedSkills.some(item => item.slug === skill.slug)
+                                    ? [...current.importedSkills, skill] : current.importedSkills,
+                                  draft: {
+                                    ...current.draft,
+                                    skills: selected ? [...current.draft.skills, skill.slug]
+                                      : current.draft.skills.filter(slug => slug !== skill.slug),
+                                  },
+                                }))
+                                setError(null)
+                              }}
+                            />
+                            <span><strong>{skill.name}</strong><small>{skill.description}</small></span>
+                          </label>
+                        ))}
+                      </div>
+                    </section>
                   </>
                 )}
                 {editor.step === 4 && (
@@ -1396,7 +1490,7 @@ export function AssistantsPage(props: Props) {
                             </Tooltip>
                           </>
                         ) : (
-                          agent.category === 'builtin' && (
+                          agent.category === 'builtin' && agent.slug !== 'jingwork-general' && (
                             <Button
                               size="sm"
                               disabled={!canWrite}

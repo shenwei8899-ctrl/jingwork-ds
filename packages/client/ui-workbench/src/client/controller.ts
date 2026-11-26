@@ -39,6 +39,8 @@ export interface WorkbenchSnapshot {
   serverSkills?: readonly { id: ServerSkillId; slug: string; name: string; description: string }[]
   /** Server skill reads failed independently of the local configuration. */
   serverSkillsError?: boolean
+  /** A native shared-skill catalog read is in progress. */
+  serverSkillsLoading?: boolean
   /** Live Jingwork catalog, absent for profiles without native enterprise login. */
   enterprise?: readonly Expert[]
   /** Authorized knowledge catalog from the management backend. */
@@ -100,6 +102,7 @@ export class WorkbenchController {
   private fileAbort: AbortController | undefined
   private generation = 0
   private rosterGeneration = 0
+  private serverSkillsGeneration = 0
   private libraryGeneration = 0
   constructor(private readonly ports: WorkbenchPorts) {
     this.form = ports.form
@@ -111,9 +114,9 @@ export class WorkbenchController {
   async load(): Promise<void> {
     const generation = ++this.rosterGeneration
     try {
-      const [result, enterprise, models, knowledgeBases, serverSkills] = await Promise.all([
+      const [result, enterprise, models, knowledgeBases] = await Promise.all([
         this.ports.listPresets(), this.ports.listEnterprise?.(), this.ports.listModels?.(), this.ports.listKnowledgeBases?.(),
-        this.ports.listServerSkills?.().then(value => ({ value, error: false }), () => ({ value: [], error: true })),
+        this.loadServerSkills(),
       ])
       if (this.abort.signal.aborted || generation !== this.rosterGeneration) return
       if (models && !models.ok) throw new Error(models.error.message)
@@ -123,10 +126,27 @@ export class WorkbenchController {
         ...(models?.ok ? { models: models.value } : {}),
         ...(enterprise === undefined ? {} : { enterprise }),
         ...(knowledgeBases === undefined ? {} : { knowledgeBases }),
-        ...(serverSkills === undefined ? {} : { serverSkills: serverSkills.value, serverSkillsError: serverSkills.error }),
       })
     } catch (_error) {
       if (!this.abort.signal.aborted && generation === this.rosterGeneration) this.patch({ error: 'loadError' })
+    }
+  }
+  /** Refresh approved shared skills independently of models and enterprise agents.
+   * Older or disposed reads cannot replace the current catalog; failures retain local settings.
+   * @returns Resolves after publishing the latest read or discarding its stale result.
+   */
+  async loadServerSkills(): Promise<void> {
+    if (!this.ports.listServerSkills) return
+    const generation = ++this.serverSkillsGeneration
+    this.patch({ serverSkillsLoading: true })
+    try {
+      const skills = await this.ports.listServerSkills()
+      if (this.abort.signal.aborted || generation !== this.serverSkillsGeneration) return
+      this.patch({ serverSkills: skills, serverSkillsError: false, serverSkillsLoading: false })
+    } catch (_error) {
+      if (!this.abort.signal.aborted && generation === this.serverSkillsGeneration) {
+        this.patch({ serverSkills: [], serverSkillsError: true, serverSkillsLoading: false })
+      }
     }
   }
   /** Read authorized historical workspace Sessions without opening conversations. */

@@ -1,0 +1,7 @@
+- textbox "筛选选项":
+  - /placeholder: 搜索技能名称、标识或说明
+  - text: 会议
+- listbox "/skills 匹配项":
+  - group "办公与数据工具":
+    - text: 办公与数据工具
+    - option "会议纪要整理 meeting-note-summarizer · 整理会议笔记，提炼讨论结论、行动项和负责人，生成清晰的会议纪要。" [selected]
