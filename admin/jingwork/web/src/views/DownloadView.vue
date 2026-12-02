@@ -68,7 +68,7 @@ async function copyChecksum() {
 }
 
 onMounted(() => {
-  document.title = '下载 Jing Work · 竞网蓝鲸'
+  document.title = '下载小竞同学'
   checkDownload()
 })
 onBeforeUnmount(() => {
@@ -83,9 +83,8 @@ onBeforeUnmount(() => {
     <a class="skip-link" href="#download-products">跳到下载选项</a>
     <header class="site-header">
       <div class="nav-inner">
-        <a class="brand" :href="appPath('/')" aria-label="竞网蓝鲸首页">
-          <img :src="appPath('/home/jing-work-icon.png')" alt="" width="46" height="46" />
-          <span><strong>竞网蓝鲸</strong><small>JING WORK</small></span>
+        <a class="brand" :href="appPath('/')" aria-label="小竞同学首页">
+          <img :src="appPath('/home/xiaojing-logo-20261125.svg')" alt="小竞同学" width="200" height="51" />
         </a>
         <nav class="desktop-nav" aria-label="主导航">
           <a :href="appPath('/#overview')">概览</a><a :href="appPath('/#features')">产品能力</a
@@ -126,29 +125,29 @@ onBeforeUnmount(() => {
       <section class="download-intro" aria-labelledby="download-title">
         <img
           class="download-mascot"
-          :src="appPath('/home/jing-work-icon.png')"
-          alt="Jing Work 蓝鲸伙伴"
+          :src="appPath('/home/xiaojing-mark-20261125.svg')"
+          alt="小竞同学"
           width="132"
           height="132"
         />
         <span class="download-eyebrow"><Sparkles :size="14" />你的 AI 工作伙伴</span>
-        <h1 id="download-title">下载 <span>Jing Work</span></h1>
-        <p>让蓝鲸常伴左右，选择适合你的工作方式。</p>
+        <h1 id="download-title">下载 <span>小竞同学</span></h1>
+        <p>让小竞同学常伴左右，选择适合你的工作方式。</p>
       </section>
 
       <section id="download-products" class="download-products" aria-label="下载与使用方式">
         <article class="download-product-card">
           <div class="download-product-visual download-client-visual">
             <img
-              :src="appPath('/home/jing-chat.jpg')"
-              alt="Jing Work 桌面客户端真实聊天界面"
-              width="2398"
-              height="1598"
+              :src="appPath('/home/jing-workspace-real-20261125.webp')"
+              alt="小竞同学桌面工作台实景配图"
+              width="1920"
+              height="1280"
             />
           </div>
           <div class="download-product-heading">
             <div>
-              <h2>Jing Work 客户端</h2>
+              <h2>小竞同学客户端</h2>
               <p>桌面工作伙伴，打开就能开始。</p>
             </div>
             <span class="download-version">内网版 v{{ desktopRelease.version }}</span>
@@ -174,7 +173,7 @@ onBeforeUnmount(() => {
               {{ desktopRelease.system }}<span>DMG · {{ desktopRelease.size }}</span>
             </p>
             <p class="download-preview-note">
-              {{ desktopRelease.date }} 内网构建 · 未经 Apple 公证。<a href="#release-details"
+              {{ desktopRelease.date }} 发布 · 未经 Apple 公证。<a href="#release-details"
                 >安装前请阅读版本说明<ChevronRight :size="13"
               /></a>
             </p>
@@ -190,7 +189,7 @@ onBeforeUnmount(() => {
                 /></span>
                 <span class="download-row-copy"
                   ><strong>{{ platform.name }}</strong
-                  ><small>{{ platform.description }}</small></span
+                  ><small>{{ platform.description }} · v{{ platform.version }}</small></span
                 >
                 <a v-if="platformStatus[platform.filename]" :href="platform.url" :download="platform.filename" :aria-label="`下载 ${platform.name}`">下载 · {{ platform.size }} <Download :size="16" /></a>
                 <span v-else class="download-unavailable">{{ platformStatus[platform.filename] === false ? '暂不可用' : '检查中…' }}</span>
@@ -211,15 +210,15 @@ onBeforeUnmount(() => {
         <article class="download-product-card">
           <div class="download-product-visual download-web-visual">
             <img
-              :src="appPath('/home/jing-work-icon.png')"
-              alt="陪你协作的蓝鲸伙伴"
+              :src="appPath('/home/xiaojing-mark-20261125.svg')"
+              alt="陪你协作的小竞同学"
               width="185"
               height="185"
             /><span><Globe :size="16" />浏览器即开即用</span>
           </div>
           <div class="download-product-heading">
             <div>
-              <h2>Jing Work 网页版</h2>
+              <h2>小竞同学网页版</h2>
               <p>无需安装，在浏览器中开启协作。</p>
             </div>
             <span class="download-version">在线工作台</span>
@@ -262,15 +261,15 @@ onBeforeUnmount(() => {
       <section class="download-team" aria-labelledby="download-team-title">
         <div class="download-team-visual">
           <img
-            :src="appPath('/home/jing-experts.jpg')"
-            alt="Jing Work 正在运行的专家库"
-            width="2398"
-            height="1598"
+            :src="appPath('/home/jing-agents-real-20261125.webp')"
+            alt="小竞同学内置智能体列表实景配图"
+            width="1920"
+            height="1280"
           />
         </div>
         <div class="download-team-content">
           <span class="download-version">团队协作 · 统一管理</span>
-          <h2 id="download-team-title">让蓝鲸，加入你的团队</h2>
+          <h2 id="download-team-title">让小竞同学，加入你的团队</h2>
           <p>统一管理模型、知识与智能体，让每位成员在自己的权限范围内开展工作。</p>
           <a class="download-platform-row" :href="appPath('/enterprise')"
             ><span class="download-platform-icon"><Users :size="20" /></span
@@ -310,7 +309,7 @@ onBeforeUnmount(() => {
             <dd>请记录完整报错、Windows 版本和系统类型，联系管理员排查；也可先使用<a :href="appPath('/agent')">网页版工作台</a>。</dd>
           </div>
         </dl>
-        <p><a :href="checksumUrl" download="SHA256SUMS">下载全部平台 SHA256 校验文件</a></p>
+        <p><a :href="checksumUrl" download="SHA256SUMS">下载本次发布的 SHA256 校验文件</a></p>
       </section>
 
       <section
@@ -320,7 +319,7 @@ onBeforeUnmount(() => {
       >
         <div>
           <h2 id="release-title">macOS 安装后无法打开？</h2>
-          <p>首次打开若提示“未打开 Jing Work.app”或“Apple 无法验证”，请按以下步骤操作。</p>
+          <p>首次打开若提示“未打开小竞同学.app”或“Apple 无法验证”，请按以下步骤操作。</p>
         </div>
         <dl>
           <div>
@@ -328,7 +327,7 @@ onBeforeUnmount(() => {
             <dd>v{{ desktopRelease.version }} · {{ desktopRelease.status }}</dd>
           </div>
           <div>
-            <dt>构建日期</dt>
+            <dt>发布时间</dt>
             <dd>{{ desktopRelease.date }}</dd>
           </div>
           <div>
@@ -347,7 +346,7 @@ onBeforeUnmount(() => {
           <figure class="download-mac-card">
             <figcaption><span>1</span><div><h3>遇到提示，先点击“完成”</h3><p>保留应用，随后在系统设置中允许打开。</p></div></figcaption>
             <a :href="appPath('/downloads/mac-open-warning.png')" target="_blank" rel="noopener" aria-label="查看无法打开提示的大图">
-              <img :src="appPath('/downloads/mac-open-warning.png')" alt="macOS 提示未打开 Jing Work.app，点击左下方的完成按钮" width="520" height="470" loading="lazy" />
+              <img :src="appPath('/downloads/mac-open-warning.png')" alt="macOS 提示未打开小竞同学.app，点击左下方的完成按钮" width="520" height="470" loading="lazy" />
             </a>
           </figure>
           <figure class="download-mac-card">
@@ -357,9 +356,9 @@ onBeforeUnmount(() => {
             </a>
           </figure>
         </div>
-        <p class="download-mac-finish"><strong>最后一步：</strong>按系统提示验证身份，再点击“打开”，即可启动 Jing Work。点击图片可查看大图。</p>
+        <p class="download-mac-finish"><strong>最后一步：</strong>按系统提示验证身份，再点击“打开”，即可启动小竞同学。点击图片可查看大图。</p>
         <p class="download-release-warning">
-          如果没有看到“仍要打开”，请先尝试打开一次“应用程序”中的 Jing Work，再返回此设置页面。仅在确认安装包来自本下载页后允许打开。
+          如果没有看到“仍要打开”，请先尝试打开一次“应用程序”中的小竞同学，再返回此设置页面。仅在确认安装包来自本下载页后允许打开。
         </p>
         <div class="download-checksum">
           <span>SHA-256</span><code>{{ desktopRelease.sha256 }}</code
@@ -369,18 +368,16 @@ onBeforeUnmount(() => {
             }}
           </button>
         </div>
-        <p><a :href="checksumUrl" download="SHA256SUMS">下载全部平台 SHA256 校验文件</a></p>
+        <p><a :href="checksumUrl" download="SHA256SUMS">下载本次发布的 SHA256 校验文件</a></p>
         <p class="download-copy-status" role="status">{{ copyStatus }}</p>
       </section>
     </main>
 
     <footer class="site-footer">
-      <a class="brand" :href="appPath('/')"
-        ><img :src="appPath('/home/jing-work-icon.png')" alt="" width="38" height="38" /><span
-          ><strong>竞网蓝鲸</strong><small>JING WORK</small></span
-        ></a
-      >
-      <p>© {{ new Date().getFullYear() }} 竞网蓝鲸 · 让智能融入每一天</p>
+      <a class="brand" :href="appPath('/')" aria-label="小竞同学首页">
+        <img :src="appPath('/home/xiaojing-logo-20261125.svg')" alt="小竞同学" width="200" height="51" />
+      </a>
+      <p>© {{ new Date().getFullYear() }} 小竞同学 · 让智能融入每一天</p>
       <div>
         <a :href="appPath('/guide/')">产品文档</a><a :href="appPath('/guide/guides/faq')">帮助与支持</a
         ><a :href="appPath('/')">返回官网</a>

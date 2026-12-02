@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import time
 import traceback
@@ -15,6 +16,7 @@ from pymilvus import (
     FieldSchema,
     Function,
     FunctionType,
+    MilvusException,
     WeightedRanker,
     connections,
     db,
@@ -30,6 +32,8 @@ from yuxi.knowledge.utils.kb_utils import resolve_processing_params
 from yuxi.models.providers.cache import model_cache
 from yuxi.repositories.knowledge_chunk_repository import KnowledgeChunkRepository
 from yuxi.repositories.knowledge_file_repository import KnowledgeFileRepository
+from yuxi.storage.names import milvus_database, milvus_collection_prefix
+from yuxi.storage.names import document_collection_name, graph_entity_collection_name, graph_triple_collection_name
 from yuxi.utils import hashstr, logger
 from yuxi.utils.datetime_utils import utc_isoformat
 
@@ -312,7 +316,7 @@ class MilvusKB(KnowledgeBase):
         # self.milvus_port = kwargs.get('milvus_port', int(os.getenv('MILVUS_PORT', '19530')))
         self.milvus_token = kwargs.get("milvus_token", os.getenv("MILVUS_TOKEN") or "")
         self.milvus_uri = kwargs.get("milvus_uri", os.getenv("MILVUS_URI") or "http://localhost:19530")
-        self.milvus_db = kwargs.get("milvus_db") or "yuxi"
+        self.milvus_db = milvus_database()
 
         # 连接名称
         self.connection_alias = f"milvus_{hashstr(work_dir, 6)}"
@@ -331,13 +335,9 @@ class MilvusKB(KnowledgeBase):
             # 连接到 Milvus
             connections.connect(alias=self.connection_alias, uri=self.milvus_uri, token=self.milvus_token)
 
-            # 创建数据库（如果不存在）
-            try:
-                if self.milvus_db not in db.list_database():
-                    db.create_database(self.milvus_db)
-                db.using_database(self.milvus_db)
-            except Exception as e:
-                logger.warning(f"Database operation failed, using default: {e}")
+            if self.milvus_db not in db.list_database(using=self.connection_alias):
+                db.create_database(self.milvus_db, using=self.connection_alias)
+            db.using_database(self.milvus_db, using=self.connection_alias)
 
             logger.info(f"Connected to Milvus at {self.milvus_uri}")
 
@@ -360,7 +360,7 @@ class MilvusKB(KnowledgeBase):
         if not embedding_info or embedding_info.model_type != "embedding":
             raise ValueError(f"Unsupported embedding model: {embedding_model_spec}")
 
-        collection_name = kb_id
+        collection_name = document_collection_name(kb_id)
 
         try:
             # 检查集合是否存在
@@ -390,7 +390,7 @@ class MilvusKB(KnowledgeBase):
                 logger.info(f"Collection {collection_name} not found, creating new one")
                 return self._create_new_collection(collection_name, embedding_info, kb_id)
 
-        except (connections.MilvusException, RuntimeError) as e:
+        except (MilvusException, RuntimeError) as e:
             logger.error(f"Error checking collection {collection_name}: {e}")
             raise
         except Exception as e:
@@ -512,9 +512,9 @@ class MilvusKB(KnowledgeBase):
             return collection
 
         def load_existing_collection() -> Collection | None:
-            if not utility.has_collection(kb_id, using=self.connection_alias):
+            if not utility.has_collection(document_collection_name(kb_id), using=self.connection_alias):
                 return None
-            return Collection(name=kb_id, using=self.connection_alias)
+            return Collection(name=document_collection_name(kb_id), using=self.connection_alias)
 
         return await asyncio.to_thread(load_existing_collection)
 
@@ -620,19 +620,10 @@ class MilvusKB(KnowledgeBase):
             )
 
     async def _delete_file_chunks_from_milvus(self, collection: Collection, file_id: str) -> None:
-        expr = f'file_id == "{file_id}"'
-
-        def delete_from_milvus() -> bool:
-            results = collection.query(expr=expr, output_fields=["id"], limit=1)
-            if not results:
-                return False
-            collection.delete(expr)
-            return True
-
-        if await asyncio.to_thread(delete_from_milvus):
-            logger.info(f"Deleted chunks for file {file_id} from Milvus")
-        else:
-            logger.info(f"File {file_id} not found in Milvus, skipping delete operation")
+        """直接删除文件向量，不以最终一致的查询结果决定是否删除。"""
+        expr = f"file_id == {json.dumps(file_id)}"
+        await asyncio.to_thread(collection.delete, expr)
+        logger.info(f"Deleted chunks for file {file_id} from Milvus")
 
     async def _hydrate_chunk_sources(self, kb_id: str, chunks: list[dict]) -> list[dict]:
         """补充 chunk 来源文件名和总分片数，并过滤已从 PG 删除的孤儿 chunk。
@@ -1301,8 +1292,8 @@ class MilvusKB(KnowledgeBase):
 
         def delete_milvus_collections() -> None:
             try:
-                if utility.has_collection(kb_id, using=self.connection_alias):
-                    utility.drop_collection(kb_id, using=self.connection_alias)
+                if utility.has_collection(document_collection_name(kb_id), using=self.connection_alias):
+                    utility.drop_collection(document_collection_name(kb_id), using=self.connection_alias)
                     logger.info(f"Dropped Milvus collection for {kb_id}")
                 else:
                     logger.info(f"Milvus collection {kb_id} does not exist, skipping")
@@ -1327,8 +1318,20 @@ class MilvusKB(KnowledgeBase):
         inconsistencies: dict[str, list[dict]] = {"missing_collections": [], "missing_files": []}
         try:
             collection_names = set(utility.list_collections(using=self.connection_alias))
+            known_collections = {
+                name
+                for kb_id in known_kb_ids
+                for name in (
+                    document_collection_name(kb_id),
+                    graph_entity_collection_name(kb_id),
+                    graph_triple_collection_name(kb_id),
+                )
+            }
             for collection_name in collection_names:
-                if not collection_name.startswith("kb_") or collection_name in known_kb_ids:
+                if (
+                    not collection_name.startswith(f"{milvus_collection_prefix()}_")
+                    or collection_name in known_collections
+                ):
                     continue
 
                 collection_info = {"collection_name": collection_name, "detected_at": utc_isoformat()}
@@ -1344,9 +1347,9 @@ class MilvusKB(KnowledgeBase):
             file_repo = KnowledgeFileRepository()
             for kb_id in managed_kb_ids:
                 try:
-                    if not utility.has_collection(kb_id, using=self.connection_alias):
+                    if not utility.has_collection(document_collection_name(kb_id), using=self.connection_alias):
                         continue
-                    collection = Collection(name=kb_id, using=self.connection_alias)
+                    collection = Collection(name=document_collection_name(kb_id), using=self.connection_alias)
                     file_count = (await file_repo.get_kb_file_stats(kb_id))["file_count"]
                     if collection.num_entities > 0 and file_count == 0:
                         inconsistencies["missing_files"].append(

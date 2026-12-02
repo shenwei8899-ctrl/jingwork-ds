@@ -324,7 +324,7 @@ class KnowledgeBase(ABC):
             )
             from yuxi.storage.minio import get_minio_client
 
-            params["image_bucket"] = get_minio_client().KB_BUCKETS["images"]
+            params["image_bucket"] = get_minio_client().get_kb_bucket("images")
             params["image_prefix"] = f"{kb_id}/kb-images"
 
             markdown_content = await parse_document(
@@ -441,7 +441,7 @@ class KnowledgeBase(ABC):
         from yuxi.storage.minio import get_minio_client
 
         minio_client = get_minio_client()
-        bucket_name = minio_client.KB_BUCKETS["parsed"]
+        bucket_name = minio_client.get_kb_bucket("parsed")
         await asyncio.to_thread(minio_client.ensure_bucket_exists, bucket_name)
 
         object_name = f"{kb_id}/parsed/{file_id}.md"
@@ -820,14 +820,14 @@ class KnowledgeBase(ABC):
 
                 # 删除解析后的 markdown 文件
                 parsed_object = f"{kb_id}/parsed/{file_id}.md"
-                await minio_client.adelete_file(minio_client.KB_BUCKETS["parsed"], parsed_object)
+                await minio_client.adelete_file(minio_client.get_kb_bucket("parsed"), parsed_object)
 
         # 2. 并行删除所有知识库 bucket 中该 kb_id 下的文件
         prefix = f"{kb_id}/"
         cleanup_buckets = {
-            minio_client.KB_BUCKETS["parsed"],
-            minio_client.KB_BUCKETS["documents"],
-            minio_client.KB_BUCKETS["images"],
+            minio_client.get_kb_bucket("parsed"),
+            minio_client.get_kb_bucket("documents"),
+            minio_client.get_kb_bucket("images"),
         }
         cleanup_tasks = [minio_client.adelete_objects_by_prefix(bucket_name, prefix) for bucket_name in cleanup_buckets]
         await asyncio.gather(*cleanup_tasks)

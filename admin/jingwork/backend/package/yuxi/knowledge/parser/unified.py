@@ -256,7 +256,7 @@ def _convert_office_document(file_path: Path) -> DoclingDocument:
 def _resolve_image_storage_params(params: dict | None) -> tuple[str, str]:
     params = params or {}
 
-    image_bucket = params.get("image_bucket") or get_minio_client().KB_BUCKETS["images"]
+    image_bucket = params.get("image_bucket") or get_minio_client().get_kb_bucket("images")
     image_prefix = params.get("image_prefix")
     if image_prefix:
         normalized_prefix = str(image_prefix).strip("/")

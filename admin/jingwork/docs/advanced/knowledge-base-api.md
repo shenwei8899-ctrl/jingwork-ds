@@ -58,6 +58,8 @@ Durable Task 的 `success` 只代表 worker 已完成编排，任务状态不拥
 
 登录用户可以调用自己有权限的知识库：
 
+选择目录合并本地可读知识库和管理员启用、带 `knowledge` 标签的远程 MCP 知识库。企业 MCP 使用当前用户的默认 Key 获取可见列表，管理员维护连接和 Authorization；目录读取失败返回错误。MCP 条目的 `kb_id` 带 `mcp:<server-slug>:` 来源前缀，客户端应原样保存并在请求路径中编码，不能用名称代替标识。检索时后台重新核对当前用户权限、服务和工具状态，已撤权的历史选择返回 404。
+
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
 | `GET` | `/api/knowledge/databases/external` | 列出可见知识库 |
@@ -67,6 +69,8 @@ Durable Task 的 `success` 只代表 worker 已完成编排，任务状态不拥
 | `POST` | `/api/knowledge/databases/external/{kb_id}/files/{file_id}/find` | 在文件内按关键词或正则查找 |
 
 `files` 的查询参数只匹配文件名，不搜索正文。`open` 默认从第 0 行开始读取，单次最多 1800 行；`find` 返回匹配窗口。
+
+MCP 来源的 `supports_documents` 为 `false`，仅支持 `retrieve` 的 `query` 参数；非空 `file_name` 或 `options` 返回 400。检索返回原始 MCP 结果，来源信息随工具内容提供。停用知识库等上游失败返回脱敏错误，不以空结果表示成功。后台当前适配 Know 与 Linker 的知识库目录和检索工具；缺少或禁用必要工具时返回 502。
 
 Dify 和 Notion 只提供外部检索能力。它们不支持 Yuxi 的文档上传、解析、索引和全文打开；调用不支持的接口时，服务会明确返回错误。
 

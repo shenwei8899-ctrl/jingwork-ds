@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 from yuxi.knowledge.runtime import knowledge_base
 from yuxi.knowledge.base import KBNotFoundError
 from yuxi.knowledge.read_models import KnowledgeBaseSummary
 from yuxi.storage.postgres.models_business import User
 from yuxi.utils import logger
+from yuxi.services.enterprise_knowledge import enterprise_knowledge_catalog, retrieve_enterprise_knowledge
 
-from server.utils.auth_middleware import get_required_user
+from server.utils.auth_middleware import get_db, get_required_user
 
 external_kb = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
@@ -26,22 +28,24 @@ class ExternalFindRequest(BaseModel):
 
 
 @external_kb.get("/databases/external")
-async def list_external_databases(current_user: User = Depends(get_required_user)):
-    """列出当前登录用户可见的知识库，供 CLI 选择与展示。"""
+async def list_external_databases(
+    current_user: User = Depends(get_required_user), db: AsyncSession = Depends(get_db)
+):
+    """合并当前用户本地可读库和后台知识类 MCP 的权限目录。"""
     databases = await knowledge_base.get_databases_by_uid(current_user.uid)
     items = []
-    for db in databases:
-        kb_type = db.kb_type.lower()
+    for database in databases:
+        kb_type = database.kb_type.lower()
         items.append(
             {
-                "kb_id": db.kb_id,
-                "name": db.name,
-                "description": db.description or "",
+                "kb_id": database.kb_id,
+                "name": database.name,
+                "description": database.description or "",
                 "kb_type": kb_type,
                 "supports_documents": knowledge_base.database_type_supports_documents(kb_type),
             }
         )
-    return {"databases": items}
+    return {"databases": items + await enterprise_knowledge_catalog(db, current_user)}
 
 
 @external_kb.get("/databases/external/{kb_id}/files")
@@ -78,10 +82,15 @@ async def retrieve_external(
     kb_id: str,
     payload: ExternalRetrieveRequest,
     current_user: User = Depends(get_required_user),
+    db: AsyncSession = Depends(get_db),
 ):
     """对知识库执行检索查询，返回结构化结果。"""
     if not payload.query:
         raise HTTPException(status_code=400, detail="query is required")
+    if kb_id.startswith("mcp:"):
+        if payload.file_name or payload.options:
+            raise HTTPException(400, "企业 MCP 知识库暂不支持自定义检索选项")
+        return await retrieve_enterprise_knowledge(db, current_user, kb_id, payload.query)
     await _require_accessible_kb(kb_id, current_user.uid)
     options = dict(payload.options or {})
     if payload.file_name:

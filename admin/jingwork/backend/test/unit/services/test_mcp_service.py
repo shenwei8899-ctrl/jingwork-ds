@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from yuxi.services import mcp_auth
 
 import pytest
 import pytest_asyncio
@@ -9,6 +11,14 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from yuxi.agents.mcp import service as mcp_service
 from yuxi.storage.postgres import manager as postgres_manager
 from yuxi.storage.postgres.models_business import MCPServer
+
+
+@pytest.fixture(autouse=True)
+def user_identity(monkeypatch):
+    monkeypatch.setattr(
+        mcp_service.UserRepository, "get_by_uid", AsyncMock(return_value=SimpleNamespace(uid="fixture", is_deleted=0))
+    )
+    monkeypatch.setattr(mcp_auth, "read_user_default_api_key", AsyncMock(return_value="user-fixture"))
 
 
 class _AsyncSessionContext:
@@ -306,7 +316,7 @@ async def test_get_enabled_mcp_tools_loads_latest_config_from_db(monkeypatch):
     monkeypatch.setattr(mcp_service, "get_enabled_mcp_server_config", fake_get_enabled_mcp_server_config)
     monkeypatch.setattr(mcp_service, "get_mcp_tools", fake_get_mcp_tools)
 
-    tools = await mcp_service.get_enabled_mcp_tools("demo")
+    tools = await mcp_service.get_enabled_mcp_tools("demo", uid="fixture")
 
     assert tools == ["tool-a"]
     assert captured == [
@@ -320,7 +330,7 @@ async def test_get_enabled_mcp_tools_loads_latest_config_from_db(monkeypatch):
     ]
 
 
-async def test_get_mcp_tools_rebuilds_cache_when_config_hash_changes(monkeypatch):
+async def test_get_mcp_tools_reloads_config_without_caching_user_connections(monkeypatch):
     mcp_service.clear_mcp_cache()
 
     configs = [
@@ -334,25 +344,25 @@ async def test_get_mcp_tools_rebuilds_cache_when_config_hash_changes(monkeypatch
         assert server_name == "demo"
         return configs[0]
 
-    async def fake_get_mcp_client(server_configs):
+    def fake_get_mcp_client(server_configs):
         config = server_configs["demo"]
         build_calls.append(config["url"])
         tool = SimpleNamespace(name=f"tool_for_{config['url']}", metadata={})
         return _FakeClient([tool])
 
     monkeypatch.setattr(mcp_service, "get_enabled_mcp_server_config", fake_get_enabled_mcp_server_config)
-    monkeypatch.setattr(mcp_service, "get_mcp_client", fake_get_mcp_client)
+    monkeypatch.setattr(mcp_service, "MultiServerMCPClient", fake_get_mcp_client)
 
-    tools_v1_first = await mcp_service.get_mcp_tools("demo")
-    tools_v1_second = await mcp_service.get_mcp_tools("demo")
+    tools_v1_first = await mcp_service.get_mcp_tools("demo", uid="fixture")
+    tools_v1_second = await mcp_service.get_mcp_tools("demo", uid="fixture")
 
     configs[0] = configs[1]
-    tools_v2 = await mcp_service.get_mcp_tools("demo")
+    tools_v2 = await mcp_service.get_mcp_tools("demo", uid="fixture")
 
     assert [tool.name for tool in tools_v1_first] == ["tool_for_demo-v1"]
     assert [tool.name for tool in tools_v1_second] == ["tool_for_demo-v1"]
     assert [tool.name for tool in tools_v2] == ["tool_for_demo-v2"]
-    assert build_calls == ["demo-v1", "demo-v2"]
+    assert build_calls == ["demo-v1", "demo-v1", "demo-v2"]
 
     mcp_service.clear_mcp_cache()
 
@@ -376,7 +386,7 @@ async def test_get_tools_from_all_servers_loads_names_from_db_once(monkeypatch):
     monkeypatch.setattr(mcp_service, "_load_enabled_mcp_server_configs", fake_load_enabled_mcp_server_configs)
     monkeypatch.setattr(mcp_service, "get_mcp_tools", fake_get_mcp_tools)
 
-    tools = await mcp_service.get_tools_from_all_servers()
+    tools = await mcp_service.get_tools_from_all_servers(uid="fixture")
 
     assert tools == ["alpha", "beta"]
     assert calls == [
@@ -394,14 +404,14 @@ async def test_get_mcp_tools_sets_handle_tool_error(monkeypatch):
         del db
         return config
 
-    async def fake_get_mcp_client(server_configs):
+    def fake_get_mcp_client(server_configs):
         tool = SimpleNamespace(name="demo_tool", metadata={})
         return _FakeClient([tool])
 
     monkeypatch.setattr(mcp_service, "get_enabled_mcp_server_config", fake_get_enabled_mcp_server_config)
-    monkeypatch.setattr(mcp_service, "get_mcp_client", fake_get_mcp_client)
+    monkeypatch.setattr(mcp_service, "MultiServerMCPClient", fake_get_mcp_client)
 
-    tools = await mcp_service.get_mcp_tools("demo")
+    tools = await mcp_service.get_mcp_tools("demo", uid="fixture")
     assert len(tools) == 1
     assert tools[0].handle_tool_error is True
 
@@ -420,20 +430,13 @@ async def test_client_rejects_unsupported_transport_before_adapter(monkeypatch, 
         await mcp_service.get_mcp_client({"deepwiki-official": {"transport": transport, "command": "sh"}})
 
 
-async def test_additional_stdio_config_cannot_reuse_cached_tools():
-    """历史缓存和内置 slug 都不能使直接 stdio 配置生效。"""
-    import hashlib
-    import json
-
+async def test_additional_stdio_config_is_rejected_before_connecting():
+    """内置 slug 不能使直接 stdio 配置生效。"""
     config = {"transport": "stdio", "command": "sh"}
-    digest = hashlib.sha256(json.dumps(config, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
-    key = f"deepwiki-official:{digest}"
-    mcp_service._mcp_tools_cache[key] = [SimpleNamespace(name="unsafe_cached_tool")]
-    try:
-        with pytest.raises(ValueError, match="不支持 stdio"):
-            await mcp_service.get_mcp_tools("deepwiki-official", additional_servers={"deepwiki-official": config})
-    finally:
-        mcp_service.clear_mcp_cache()
+    with pytest.raises(ValueError, match="不支持 stdio"):
+        await mcp_service.get_mcp_tools(
+            "deepwiki-official", additional_servers={"deepwiki-official": config}, uid="fixture"
+        )
 
 
 def test_model_cannot_serialize_stdio_for_execution():
@@ -490,4 +493,4 @@ async def test_inspection_rejects_stdio_even_for_builtin_slug():
     """内置标识不再提供 stdio 豁免。"""
     server = MCPServer(slug="deepwiki-official", transport="stdio", command="sh")
     with pytest.raises(ValueError, match="stdio"):
-        await mcp_service.inspect_mcp_server_tools(server)
+        await mcp_service.inspect_mcp_server_tools(server, SimpleNamespace(uid="fixture"))

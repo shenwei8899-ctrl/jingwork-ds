@@ -1,8 +1,8 @@
 # 连接器
 
-连接器让专家调用外部应用或服务。Jing Work 提供内置连接器入口，也支持按当前版本能力配置 MCP 服务。
+连接器让专家调用外部应用或服务。小竞同学提供内置连接器入口，也支持按当前版本能力配置 MCP 服务。
 
-![Jing Work 连接器页面](/home/jing-connectors.jpg)
+![小竞同学连接器页面](/home/jing-connectors.jpg)
 
 ## 选择并连接
 

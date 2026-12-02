@@ -25,7 +25,11 @@ async def desktop_model_config(db, uid: str, spec: str) -> dict:
     )
     if model is None:
         raise HTTPException(404, "所选企业模型已停用或不是聊天模型")
-    if provider_id == "keenlight" or provider.include_user_uid:
+    if (
+        provider_id == "keenlight"
+        or provider.include_user_uid
+        or (provider.extra_json or {}).get("chat_api_key_source") == "user_default"
+    ):
         return {"mode": "gateway", "spec": spec}
     if provider.provider_type not in {"openai", "openrouter", "anthropic"}:
         raise HTTPException(422, "桌面直连暂不支持该模型协议")
@@ -37,7 +41,7 @@ async def desktop_model_config(db, uid: str, spec: str) -> dict:
         "base_url": model.get("base_url_override") or provider.base_url,
         "api_key": resolve_api_key(provider) or "",
         "headers": provider.headers_json or {},
-        "extra_body": model.get("request_body_overrides") or {},
+        "extra_body": {**(model.get("request_parameters") or {}), **(model.get("request_body_overrides") or {})},
     }
 
 
@@ -50,7 +54,15 @@ async def desktop_model_catalog(db, uid: str) -> dict:
             "id": f"{provider.provider_id}:{model['id']}",
             "name": model.get("display_name", model["id"]),
             "provider": provider.provider_id,
-            "input": ["text", "image"] if "image" in ((model.get("extra") or {}).get("input_modalities") or []) else ["text"],
+            "input": [
+                value
+                for value in (model.get("input_modalities") or (model.get("extra") or {}).get("input_modalities") or [])
+                if value in {"text", "image"}
+            ]
+            or ["text"],
+            **({"contextWindow": model["context_length"]} if model.get("context_length") else {}),
+            **({"maxTokens": model["max_completion_tokens"]} if model.get("max_completion_tokens") else {}),
+            **({"reasoningEfforts": model["reasoning_efforts"]} if "reasoning_efforts" in model else {}),
         }
         for provider in await get_all_model_providers(db)
         if provider.is_enabled

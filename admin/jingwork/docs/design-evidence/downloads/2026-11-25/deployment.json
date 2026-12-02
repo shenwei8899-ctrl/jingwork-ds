@@ -1,0 +1,26 @@
+{
+  "url": "https://xxh-test.hnjing.com/work/download",
+  "image": "jingwork-test-web:0.7.3-download-real.20261125.1",
+  "previous_image": "jingwork-test-web:0.7.3-home-real.20261125.1",
+  "compose_backup": "/datas/docker/jingwork/build-download-real-20261125/compose.app.before.yml",
+  "changed": [
+    "brand logo and mark",
+    "desktop workspace image",
+    "agent library image",
+    "complete image framing"
+  ],
+  "verification": {
+    "desktop_width": 1440,
+    "mobile_width": 390,
+    "horizontal_overflow": false,
+    "console_errors": 0,
+    "download_links_equal_to_previous_page": true,
+    "platform_download_links_ready": 4
+  },
+  "checks": [
+    "pnpm exec eslint src/views/DownloadView.vue --max-warnings=0",
+    "node --test test/unit/download.test.js (7 passed)",
+    "VITE_APP_BASE_PATH=/work/ pnpm run build",
+    "git diff --check -- admin/jingwork/web/src/views/DownloadView.vue admin/jingwork/web/src/assets/css/jing-download.css"
+  ]
+}

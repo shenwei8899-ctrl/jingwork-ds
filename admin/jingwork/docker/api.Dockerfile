@@ -23,9 +23,9 @@ RUN npm config set registry https://registry.npmmirror.com --global \
 RUN set -ex \
     # (A) 设置时区
     && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone \
-    # (B) 替换清华源 (针对 Debian Bookworm 的新版格式)
-    && sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources \
-    && sed -i 's|security.debian.org/debian-security|mirrors.tuna.tsinghua.edu.cn/debian-security|g' /etc/apt/sources.list.d/debian.sources \
+    # (B) 使用平台规范要求的境内 apt 源，同时替换安全更新源
+    && sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources \
+    && sed -i 's|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g' /etc/apt/sources.list.d/debian.sources \
     # (C) 安装必要的系统库
     && apt-get update \
     && apt-get install -y --no-install-recommends --fix-missing \
@@ -56,7 +56,7 @@ COPY backend/package /app/package
 RUN uv sync --no-cache --group test --no-dev --frozen
 
 RUN UV_CACHE_DIR=/tmp/skill-scanner-build-cache UV_TOOL_DIR=/opt/security-tools UV_TOOL_BIN_DIR=/usr/local/bin \
-    uv tool install --python /usr/local/bin/python cisco-ai-skill-scanner==2.3.2 \
+    uv tool install --index-url https://mirrors.aliyun.com/pypi/simple --python /usr/local/bin/python cisco-ai-skill-scanner==2.3.2 \
     && rm -rf /tmp/skill-scanner-build-cache
 
 # 复制 server 代码

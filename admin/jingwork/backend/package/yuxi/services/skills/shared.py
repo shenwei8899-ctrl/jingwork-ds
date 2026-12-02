@@ -16,6 +16,7 @@ from yuxi.config import get_skill_data_dir
 from yuxi.permissions import ResourcePermission, normalize_permission_config, resolve_skill_permission
 from yuxi.repositories.skill_repository import SkillRepository
 from yuxi.services.skills.draft import consume_installed_draft_items, load_and_select_draft_items
+from yuxi.services.skills.desktop_metadata import read_shared_desktop_metadata, shared_desktop_metadata_from_content
 from yuxi.services.skills.package import (
     copy_skill_snapshot,
     copy_skill_tree_no_symlinks,
@@ -102,6 +103,9 @@ async def confirm_skill_install_draft(
                 share_config=normalized_share_config,
                 enabled=True,
                 created_by=operator.uid,
+            )
+            await repo.set_desktop_metadata(
+                item, await asyncio.to_thread(read_shared_desktop_metadata, resolved_shared_skill(item))
             )
             await db.commit()
             results.append({"slug": item.slug, "requested_slug": slug, "success": True, "skill": item.to_dict()})
@@ -240,25 +244,44 @@ async def init_builtin_skills(db: AsyncSession, *, created_by: str = "system") -
                     updated_by=created_by,
                 )
             )
+            await repo.set_desktop_metadata(
+                existing,
+                shared_desktop_metadata_from_content(
+                    slug=existing.slug,
+                    name=existing.name,
+                    description=existing.description,
+                    source_type="builtin",
+                    content="",
+                ),
+            )
             continue
 
-        synced_items.append(
-            await repo.create(
-                slug=slug,
-                name=spec["name"],
-                description=spec["description"],
-                source_type="builtin",
-                tool_dependencies=spec["tool_dependencies"],
-                mcp_dependencies=spec["mcp_dependencies"],
-                skill_dependencies=spec["skill_dependencies"],
-                dir_path=(Path("shared") / slug).as_posix(),
-                share_config=BUILTIN_SKILL_SHARE_CONFIG.copy(),
-                enabled=True,
-                version=spec["version"],
-                content_hash=spec["content_hash"],
-                created_by=created_by or BUILTIN_SKILL_OPERATOR,
-            )
+        item = await repo.create(
+            slug=slug,
+            name=spec["name"],
+            description=spec["description"],
+            source_type="builtin",
+            tool_dependencies=spec["tool_dependencies"],
+            mcp_dependencies=spec["mcp_dependencies"],
+            skill_dependencies=spec["skill_dependencies"],
+            dir_path=(Path("shared") / slug).as_posix(),
+            share_config=BUILTIN_SKILL_SHARE_CONFIG.copy(),
+            enabled=True,
+            version=spec["version"],
+            content_hash=spec["content_hash"],
+            created_by=created_by or BUILTIN_SKILL_OPERATOR,
         )
+        await repo.set_desktop_metadata(
+            item,
+            shared_desktop_metadata_from_content(
+                slug=item.slug,
+                name=item.name,
+                description=item.description,
+                source_type="builtin",
+                content="",
+            ),
+        )
+        synced_items.append(item)
 
     if db is not None:
         await db.commit()

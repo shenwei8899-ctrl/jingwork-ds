@@ -1557,6 +1557,9 @@ async def _worker_startup(ctx):
 
     if not isinstance(ctx, dict):
         raise TypeError("ARQ worker context 必须是字典")
+    from yuxi.storage.names import validate_storage_namespace_config
+
+    validate_storage_namespace_config()
     AuthUtils.require_security_secrets()
     ctx["worker_id"] = WORKER_ID
     pg_manager.initialize()

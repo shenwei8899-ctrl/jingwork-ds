@@ -61,16 +61,16 @@ def parse_skill_dir_metadata(source_skill_dir: Path) -> dict[str, Any]:
 
 
 def parse_skill_markdown(content: str) -> tuple[str, str, str, dict[str, Any]]:
-    """解析并校验 Skill 根文件的前置元数据。"""
+    """解析前置元数据；未声明 slug 时将名称中的下划线转为短横线。"""
     frontmatter_raw, _body = split_skill_frontmatter(content)
-    data = _load_skill_frontmatter(frontmatter_raw)
+    data = load_skill_frontmatter(frontmatter_raw)
 
     name = _validate_skill_display_name(str(data.get("name", "")))
     raw_slug = str(data.get("slug", "")).strip()
     slug = (
         _validate_skill_slug_value(raw_slug, field_name="slug")
         if raw_slug
-        else _validate_skill_slug_value(name, field_name="name")
+        else _validate_skill_slug_value(name.replace("_", "-"), field_name="name")
     )
     description = str(data.get("description", "")).strip()
     if not description:
@@ -119,8 +119,8 @@ def copy_skill_tree_no_symlinks(source_dir: Path, target_dir: Path) -> None:
 def rewrite_frontmatter_slug(content: str, new_slug: str) -> str:
     """在安装快照中写入最终 Skill slug。"""
     frontmatter_raw, body = split_skill_frontmatter(content)
-    data = _load_skill_frontmatter(frontmatter_raw)
-    if data.get("slug"):
+    data = load_skill_frontmatter(frontmatter_raw)
+    if data.get("slug") or not is_valid_skill_slug(str(data.get("name", ""))):
         data["slug"] = new_slug
     else:
         data["name"] = new_slug
@@ -185,7 +185,7 @@ def skill_tree_contains_symlink(path: Path) -> bool:
     return any(child.is_symlink() for child in path.rglob("*"))
 
 
-def _load_skill_frontmatter(raw: str) -> dict[str, Any]:
+def load_skill_frontmatter(raw: str) -> dict[str, Any]:
     """兼容未引用且含冒号的多行 description。"""
     try:
         data = yaml.safe_load(raw)

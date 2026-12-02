@@ -31,9 +31,9 @@ def test_public_image_uses_same_origin_url_without_bucket_listing(monkeypatch):
     fake_minio = FakeMinio()
     client._client = fake_minio
 
-    result = client.upload_file("public", "images/user 1/avatar.png", b"image", "image/png")
+    result = client.upload_file(client.get_public_bucket(), "images/user 1/avatar.png", b"image", "image/png")
 
-    assert result.url == "/minio/public/images/user%201/avatar.png"
+    assert result.url == "/minio/jingwork-public/images/user%201/avatar.png"
     assert fake_minio.policy is not None
     actions = [action for statement in fake_minio.policy["Statement"] for action in statement["Action"]]
     assert actions == ["s3:GetObject"]
@@ -82,9 +82,9 @@ def test_download_file_always_releases_response(read_error):
 
     if read_error:
         with pytest.raises(RuntimeError, match="read failed"):
-            client.download_file("bucket", "object")
+            client.download_file(client.get_kb_bucket("documents"), "object")
     else:
-        assert client.download_file("bucket", "object") == b"content"
+        assert client.download_file(client.get_kb_bucket("documents"), "object") == b"content"
 
     assert response.closed is True
     assert response.released is True
@@ -114,9 +114,9 @@ async def test_async_download_file_always_releases_response(read_error):
 
     if read_error:
         with pytest.raises(RuntimeError, match="read failed"):
-            await client.adownload_file("bucket", "object")
+            await client.adownload_file(client.get_kb_bucket("documents"), "object")
     else:
-        assert await client.adownload_file("bucket", "object") == b"content"
+        assert await client.adownload_file(client.get_kb_bucket("documents"), "object") == b"content"
 
     assert response.closed is True
     assert response.released is True
@@ -133,4 +133,4 @@ async def test_delete_prefix_is_idempotent_when_bucket_does_not_exist():
 
     client._client = MissingBucketClient()
 
-    assert await client.adelete_objects_by_prefix("kb-images", "kb-1/") == 0
+    assert await client.adelete_objects_by_prefix(client.get_image_bucket(), "kb-1/") == 0

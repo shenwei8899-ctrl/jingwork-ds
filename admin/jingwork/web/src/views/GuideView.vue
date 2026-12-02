@@ -69,7 +69,7 @@ let scrollFrame = 0
 let copyTimer
 
 const startCards = [
-  { slug: 'quickstart', title: '快速开始', description: '从第一段对话开始，与蓝鲸一起完成任务' },
+  { slug: 'quickstart', title: '快速开始', description: '从第一段对话开始，与小竞同学一起完成任务' },
   { slug: 'desktop', title: '安装与登录', description: '打开桌面客户端，进入你的工作空间' },
   { slug: 'enterprise', title: '企业工作台', description: '管理团队资源与共享智能体' },
   { slug: 'concepts/overview', title: '核心概念', description: '了解专家、知识库、连接器和技能' }
@@ -197,7 +197,7 @@ watch(
     headerOpen.value = false
     copied.value = false
     copyMessage.value = ''
-    document.title = `${page.value?.title || '文档未找到'} · Jing Work 文档`
+    document.title = `${page.value?.title || '文档未找到'} · 小竞同学文档`
     await nextTick()
     if (route.hash) {
       let target = route.hash.slice(1)
@@ -233,9 +233,9 @@ onBeforeUnmount(() => {
   <div class="jing-guide">
     <a class="guide-skip" href="#guide-content">跳到正文</a>
     <header class="guide-header">
-      <RouterLink to="/" class="guide-brand" aria-label="Jing Work 官网">
-        <img src="/home/jing-work-icon.png" alt="蓝鲸" width="38" height="38" />
-        <span>Jing Work <small>文档</small></span>
+      <RouterLink to="/" class="guide-brand" aria-label="小竞同学官网">
+        <img src="/home/jing-work-icon.png" alt="小竞同学" width="38" height="38" />
+        <span>小竞同学 <small>文档</small></span>
       </RouterLink>
       <div class="guide-header-actions">
         <button class="guide-search-trigger" aria-label="搜索文档" @click="openSearch">
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
           </RouterLink>
         </section>
       </nav>
-      <div class="guide-sidebar-footer">JING WORK <span>使用文档</span></div>
+      <div class="guide-sidebar-footer">小竞同学 <span>使用文档</span></div>
     </aside>
 
     <main
@@ -346,7 +346,7 @@ onBeforeUnmount(() => {
           <span role="status">{{ copyMessage }}</span>
         </div>
         <div class="guide-article-note">
-          适用于 Jing Work 桌面与企业集成版本 · 配置与权限以实际部署为准
+          适用于小竞同学桌面与企业集成版本 · 配置与权限以实际部署为准
         </div>
         <nav class="guide-pagination" aria-label="章节翻页">
           <RouterLink v-if="previous" :to="previous.path" class="previous"
@@ -392,7 +392,7 @@ onBeforeUnmount(() => {
       aria-labelledby="guide-search-title"
       @click="$event.target === searchDialog && searchDialog.close()"
     >
-      <h2 id="guide-search-title" class="guide-visually-hidden">搜索 Jing Work 文档</h2>
+      <h2 id="guide-search-title" class="guide-visually-hidden">搜索小竞同学文档</h2>
       <div class="guide-search-field">
         <Search :size="21" /><input
           ref="searchInput"

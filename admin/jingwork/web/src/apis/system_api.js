@@ -109,6 +109,8 @@ export const modelProviderApi = {
     return apiAdminPost('/api/system/model-providers', payload)
   },
 
+  probeProvider: async (payload) => apiAdminPost('/api/system/model-providers/probe', payload),
+
   updateProvider: async (providerId, payload) => {
     return apiAdminPut(`/api/system/model-providers/${encodeURIComponent(providerId)}`, payload)
   },

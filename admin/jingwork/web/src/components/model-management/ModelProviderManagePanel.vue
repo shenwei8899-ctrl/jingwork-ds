@@ -21,6 +21,12 @@ import {
 
 import { modelProviderApi } from '@/apis/system_api'
 import { useConfigStore } from '@/stores/config'
+import {
+  REASONING_LEVELS,
+  modelCapabilityDraft,
+  modelCapabilityPayload,
+  modelInputTypes
+} from './model_capabilities.js'
 import { modelAvatars } from '@/utils/modelIcon'
 import {
   formatModelPriceDisplay,
@@ -35,6 +41,8 @@ import ExtensionCardGrid from '@/components/extensions/ExtensionCardGrid.vue'
 const configStore = useConfigStore()
 const loading = ref(false)
 const remoteLoading = ref(false)
+const probingProvider = ref(false)
+const providerProbeResult = ref('')
 const saving = ref(false)
 const providers = ref([])
 const searchQuery = ref('')
@@ -42,7 +50,7 @@ const modelTestLoadingBySpec = ref({})
 const modelTestResultBySpec = ref({})
 
 const PROVIDER_TYPE_OPTIONS = [
-  { value: 'openai', label: 'OpenAI Completions API' },
+  { value: 'openai', label: 'OpenAI 兼容 · Chat Completions' },
   { value: 'anthropic', label: 'Anthropic Messages API' }
 ]
 
@@ -53,7 +61,11 @@ const MODALITY_DISPLAY = {
   audio: { icon: AudioLines, label: '音频输入' },
   pdf: { icon: FileText, label: 'PDF 文档输入' }
 }
-const REQUEST_BODY_OVERRIDES_PLACEHOLDER = '{\n  "enable_thinking": false\n}'
+const REQUEST_BODY_OVERRIDES_PLACEHOLDER = JSON.stringify(
+  { chat_template_kwargs: { enable_thinking: true }, thinking_token_budget: 2048 },
+  null,
+  2
+)
 
 // Provider form state
 const showProviderModal = ref(false)
@@ -77,6 +89,7 @@ const providerForm = reactive({
   is_enabled: true,
   include_user_uid: false,
   headers_text: '{}',
+  chat_api_key_source: 'provider',
   extra_text: '{}'
 })
 // 启用状态由标题栏独立保存，不计入其他字段的未保存判断。
@@ -94,9 +107,20 @@ const editingModel = ref({
   source: 'remote',
   protocol_override: null,
   base_url_override: null,
+  request_parameters: {},
+  request_parameters_text: '{}',
   request_body_overrides: {},
   request_body_overrides_text: '{}',
   context_length: null,
+  max_completion_tokens: null,
+  input_modalities: ['text'],
+  reasoning_efforts: false,
+  reasoning_enabled: false,
+  reasoning_rows: [
+    { level: 'low', value: 'low' },
+    { level: 'medium', value: 'medium' },
+    { level: 'high', value: 'high' }
+  ],
   dimension: null,
   batch_size: null,
   supported_parameters: [],
@@ -349,6 +373,7 @@ const openCreateProviderModal = () => {
     is_enabled: true,
     include_user_uid: false,
     headers_text: '{}',
+    chat_api_key_source: 'provider',
     extra_text: '{}'
   })
   showProviderModal.value = true
@@ -374,6 +399,7 @@ const openEditProviderModal = (provider) => {
     is_enabled: provider.is_enabled !== false,
     include_user_uid: provider.include_user_uid === true,
     headers_text: formatJsonText(provider.headers_json),
+    chat_api_key_source: provider.extra_json?.chat_api_key_source || 'provider',
     extra_text: formatJsonText(provider.extra_json)
   })
   originalProviderFields.value = JSON.stringify({ ...providerForm, is_enabled: null })
@@ -397,8 +423,25 @@ const buildProviderPayload = () => ({
   is_enabled: providerForm.is_enabled,
   include_user_uid: providerForm.provider_type !== 'gemini' && providerForm.include_user_uid,
   headers_json: parseJsonObject(providerForm.headers_text, '请求头'),
-  extra_json: parseJsonObject(providerForm.extra_text, '扩展配置')
+  extra_json: {
+    ...parseJsonObject(providerForm.extra_text, '扩展配置'),
+    chat_api_key_source: providerForm.chat_api_key_source
+  }
 })
+
+const probeProvider = async () => {
+  probingProvider.value = true
+  providerProbeResult.value = ''
+  try {
+    const result = await modelProviderApi.probeProvider(buildProviderPayload())
+    providerProbeResult.value = `目录验证成功，发现 ${result.data.length} 个模型：${result.data.map((model) => model.id).join('、')}`
+  } catch (error) {
+    providerProbeResult.value = error.message || '模型目录验证失败'
+    message.error(providerProbeResult.value)
+  } finally {
+    probingProvider.value = false
+  }
+}
 
 const createProvider = async () => {
   saving.value = true
@@ -564,7 +607,11 @@ const normalizeModel = (model = {}) => ({
     !Array.isArray(model.request_body_overrides)
       ? model.request_body_overrides
       : {},
+  request_parameters: model.request_parameters || {},
   context_length: model.context_length || null,
+  max_completion_tokens: model.max_completion_tokens || null,
+  input_modalities: modelInputTypes(model),
+  reasoning_efforts: model.reasoning_efforts ?? false,
   dimension: model.dimension || null,
   batch_size: model.batch_size || null,
   supported_parameters: model.supported_parameters || [],
@@ -631,8 +678,9 @@ const addModelFromRemote = async (providerId, remoteModel) => {
 
 const openModelConfigModal = (model) => {
   const normalized = normalizeModel(model)
+  normalized.request_parameters_text = formatJsonText(normalized.request_parameters)
   normalized.request_body_overrides_text = formatJsonText(normalized.request_body_overrides)
-  Object.assign(editingModel.value, normalized)
+  Object.assign(editingModel.value, normalized, modelCapabilityDraft(normalized))
   isCreating.value = false
   showModelModal.value = true
 }
@@ -649,9 +697,12 @@ const openCreateModal = (provider) => {
     source: 'manual',
     protocol_override: null,
     base_url_override: null,
+    request_parameters: {},
+    request_parameters_text: '{}',
     request_body_overrides: {},
     request_body_overrides_text: '{}',
-    context_length: null,
+    ...modelCapabilityDraft(),
+    reasoning_efforts: false,
     dimension: null,
     batch_size: null,
     supported_parameters: [],
@@ -667,9 +718,14 @@ const buildModelConfigPayload = () => {
     '模型请求参数'
   )
   const modelPayload = { ...editingModel.value }
+  delete modelPayload.request_parameters_text
   delete modelPayload.request_body_overrides_text
+  delete modelPayload.reasoning_enabled
+  delete modelPayload.reasoning_rows
   return {
     ...modelPayload,
+    ...modelCapabilityPayload(editingModel.value),
+    request_parameters: parseJsonObject(editingModel.value.request_parameters_text, '标准请求参数'),
     request_body_overrides: requestBodyOverrides
   }
 }
@@ -882,7 +938,13 @@ defineExpose({
               :checked="editingProviderId ? originalProviderEnabled : providerForm.is_enabled"
               :loading="saving"
               :disabled="saving"
-              :aria-label="editingProviderId ? (originalProviderEnabled ? '停用供应商' : '启用供应商') : '创建时启用供应商'"
+              :aria-label="
+                editingProviderId
+                  ? originalProviderEnabled
+                    ? '停用供应商'
+                    : '启用供应商'
+                  : '创建时启用供应商'
+              "
               @change="toggleProviderEnabled"
             />
           </div>
@@ -936,15 +998,19 @@ defineExpose({
 
         <div class="form-row">
           <label class="form-label">
-            <span>Base URL</span>
+            <span>API 基础地址（Base URL）</span>
             <a-input
               v-model:value="providerForm.base_url"
               placeholder="https://api.example.com/v1"
               autocomplete="off"
             />
+            <small class="form-help"
+              >包含版本前缀，如 /v1；不要填写 /chat/completions。Models Endpoint
+              相对该地址追加</small
+            >
           </label>
           <label class="form-label">
-            <span>Provider Type</span>
+            <span>接口协议</span>
             <a-select v-model:value="providerForm.provider_type">
               <a-select-option
                 v-for="option in PROVIDER_TYPE_OPTIONS"
@@ -956,6 +1022,18 @@ defineExpose({
             </a-select>
           </label>
         </div>
+
+        <label class="form-label">
+          <span>聊天与目录 API Key 来源</span>
+          <a-select v-model:value="providerForm.chat_api_key_source">
+            <a-select-option value="provider">供应商 API Key</a-select-option>
+            <a-select-option value="user_default">当前登录用户的默认 Key</a-select-option>
+          </a-select>
+          <small v-if="providerForm.chat_api_key_source === 'user_default'" class="form-help">
+            仅向可信企业模型网关启用。聊天和模型目录请求由服务端读取本人默认 Key 作为 Bearer
+            认证；读取失败会终止请求。下方凭据用于非聊天模型
+          </small>
+        </label>
 
         <div class="form-row">
           <label class="form-label">
@@ -1044,7 +1122,11 @@ defineExpose({
 
         <div class="form-switch">
           <a-tooltip
-            :title="providerForm.provider_type === 'gemini' ? 'Gemini 供应商暂不支持请求携带用户 ID。' : '开启后，智能体对话产生的聊天模型请求会携带带 HMAC 签名的 x-yuxi-uid 请求头（值为当前用户 UID），外部网关验签后即可按用户统计用量并防止伪造。需要先在 API/worker 环境变量配置 YUXI_UID_SIGNATURE_SECRET，保存时会校验；仅影响该供应商且仅在开启时生效。'"
+            :title="
+              providerForm.provider_type === 'gemini'
+                ? 'Gemini 供应商暂不支持请求携带用户 ID。'
+                : '开启后，智能体对话产生的聊天模型请求会携带带 HMAC 签名的 x-yuxi-uid 请求头（值为当前用户 UID），外部网关验签后即可按用户统计用量并防止伪造。需要先在 API/worker 环境变量配置 YUXI_UID_SIGNATURE_SECRET，保存时会校验；仅影响该供应商且仅在开启时生效。'
+            "
           >
             <span>请求携带用户 ID</span>
           </a-tooltip>
@@ -1055,6 +1137,12 @@ defineExpose({
             un-checked-children="关闭"
           />
         </div>
+
+        <a-button :loading="probingProvider" :disabled="saving" @click="probeProvider"
+          >验证模型目录</a-button
+        >
+        <p v-if="providerProbeResult" role="status" class="form-help">{{ providerProbeResult }}</p>
+        <p class="form-help">验证只读取模型目录，不保存草稿，也不证明图片、推理和工具调用能力</p>
 
         <a-collapse expand-icon-position="end" :ghost="true" class="advanced-collapse">
           <a-collapse-panel key="advanced" header="高级配置">
@@ -1358,6 +1446,85 @@ defineExpose({
           </label>
         </div>
 
+        <template v-if="editingModel.type === 'chat'">
+          <div class="form-row">
+            <label class="form-label">
+              <span>上下文窗口（Token）</span>
+              <a-input
+                v-model:value="editingModel.context_length"
+                placeholder="例如 262144、128K 或 1M"
+              />
+            </label>
+            <label class="form-label">
+              <span>最大输出 Token 数</span>
+              <a-input
+                v-model:value="editingModel.max_completion_tokens"
+                placeholder="例如 32768 或 128K"
+              />
+            </label>
+          </div>
+          <p class="form-help">
+            上下文包含输入与输出；留空使用运行时默认值。K=1000，M=1000000。实际输出还受企业额度策略限制
+          </p>
+          <label class="form-label full-width">
+            <span>输入类型</span>
+            <a-checkbox-group
+              v-model:value="editingModel.input_modalities"
+              :options="[
+                { label: '文本', value: 'text' },
+                { label: '图片', value: 'image' }
+              ]"
+            />
+          </label>
+          <div class="form-switch">
+            <span>推理等级</span>
+            <a-switch v-model:checked="editingModel.reasoning_enabled" />
+          </div>
+          <div v-if="editingModel.reasoning_enabled" class="reasoning-config">
+            <div class="reasoning-row reasoning-header">
+              <span>档位</span><span>API 参数值</span><span></span>
+            </div>
+            <div
+              v-for="(row, index) in editingModel.reasoning_rows"
+              :key="index"
+              class="reasoning-row"
+            >
+              <a-select
+                v-model:value="row.level"
+                aria-label="推理档位"
+                :options="REASONING_LEVELS.map((value) => ({ value, label: value }))"
+              />
+              <a-input
+                v-model:value="row.value"
+                aria-label="推理 API 参数值"
+                :placeholder="row.level === 'off' ? '留空表示省略参数' : '例如 low'"
+              />
+              <a-button
+                type="text"
+                aria-label="删除推理档位"
+                @click="editingModel.reasoning_rows.splice(index, 1)"
+                ><Trash2 :size="16"
+              /></a-button>
+            </div>
+            <a-button
+              :disabled="editingModel.reasoning_rows.length >= REASONING_LEVELS.length"
+              @click="
+                editingModel.reasoning_rows.push({
+                  level: REASONING_LEVELS.find(
+                    (level) => !editingModel.reasoning_rows.some((row) => row.level === level)
+                  ),
+                  value: ''
+                })
+              "
+              ><Plus :size="14" />添加档位</a-button
+            >
+            <p class="form-help">
+              参数值通过 reasoning_effort 传给
+              API。档位是否产生不同推理强度取决于模型服务；仅配置已验证支持的值
+            </p>
+          </div>
+        </template>
+
         <div class="form-row">
           <label class="form-label">
             <span>协议覆盖</span>
@@ -1369,8 +1536,21 @@ defineExpose({
           </label>
         </div>
 
+        <label v-if="editingModel.type === 'chat'" class="form-label full-width">
+          <span>标准生成参数 JSON</span>
+          <a-textarea
+            v-model:value="editingModel.request_parameters_text"
+            :rows="3"
+            placeholder='{"temperature": 0.7}'
+          />
+          <small class="form-help"
+            >可配置 temperature、top_p、stop
+            等标准字段，单次请求可覆盖默认值。输出上限优先使用上方最大输出 Token 数</small
+          >
+        </label>
+
         <label class="form-label full-width">
-          <span>模型请求参数 JSON</span>
+          <span>服务扩展参数 JSON（extra_body）</span>
           <a-textarea
             v-model:value="editingModel.request_body_overrides_text"
             :rows="6"
@@ -1378,7 +1558,8 @@ defineExpose({
           />
           <small class="form-help">
             仅 OpenAI 兼容供应商（含 OpenRouter）的 chat 模型会通过 extra_body 透传；支持
-            enable_thinking、thinking_budget、thinking、reasoning 和 reasoning_effort。
+            thinking_token_budget、chat_template_kwargs、enable_thinking、thinking_budget、thinking、reasoning
+            和 reasoning_effort。标准生成参数由调用入口传递；服务扩展仅按供应商文档配置。
           </small>
         </label>
 
@@ -1937,5 +2118,21 @@ defineExpose({
   .col-dim {
     display: none;
   }
+}
+
+.reasoning-config {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reasoning-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+  gap: 10px;
+  align-items: center;
+}
+.reasoning-header {
+  color: var(--color-text-secondary);
+  font-size: 13px;
 }
 </style>

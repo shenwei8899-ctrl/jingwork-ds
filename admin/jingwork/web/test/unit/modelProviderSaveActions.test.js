@@ -51,13 +51,17 @@ const executable = compiled
   )
   .replace(
     /const __returned__ = \{[\s\S]*?\}\nObject\.defineProperty/,
-    'const __returned__ = { showProviderModal, originalProviderEnabled, providerForm, saving, openCreateProviderModal, openEditProviderModal, toggleProviderEnabled, deleteProviderFromEdit }\nObject.defineProperty'
+    'const __returned__ = { showProviderModal, originalProviderEnabled, providerForm, saving, openCreateProviderModal, openEditProviderModal, toggleProviderEnabled, deleteProviderFromEdit, editingModel, openModelConfigModal, buildModelConfigPayload, buildProviderPayload }\nObject.defineProperty'
   )
   .replace(
     "import { computed, onMounted, reactive, ref } from 'vue'",
     "import { computed, onMounted, reactive, ref } from 'vue'\nconst { message, Modal, useConfigStore, modelProviderApi, TextInitial, Image, Video, AudioLines, FileText } = globalThis.__modelProviderActionsTestDeps"
   )
-writeFileSync(compiledPath, executable)
+writeFileSync(
+  compiledPath,
+  "import { REASONING_LEVELS, modelCapabilityDraft, modelCapabilityPayload, modelInputTypes } from './src/components/model-management/model_capabilities.js'\n" +
+    executable
+)
 let ProviderPanel
 try {
   ;({ default: ProviderPanel } = await import(pathToFileURL(compiledPath).href))
@@ -229,6 +233,53 @@ test('停用请求尚未完成时保持弹窗并锁定表单', async () => {
     await nextTick()
     await nextTick()
     assert.equal(panel.showProviderModal, false)
+  } finally {
+    unmount()
+  }
+})
+
+test('模型编辑保存能力映射与标准参数，剔除草稿字段并拒绝超限', () => {
+  const { panel, unmount } = mountPanel()
+  try {
+    panel.openModelConfigModal({ id: 'company-chat', type: 'chat', input_modalities: [] })
+    panel.editingModel.context_length = '256K'
+    panel.editingModel.max_completion_tokens = '128K'
+    panel.editingModel.input_modalities = ['text', 'image']
+    panel.editingModel.reasoning_enabled = true
+    panel.editingModel.reasoning_rows = [
+      { level: 'off', value: 'none' },
+      { level: 'low', value: 'provider-low' }
+    ]
+    panel.editingModel.request_parameters_text = '{"temperature":0.5}'
+    const payload = panel.buildModelConfigPayload()
+    assert.equal(payload.context_length, 256000)
+    assert.equal(payload.max_completion_tokens, 128000)
+    assert.deepEqual(payload.reasoning_efforts, { off: 'none', low: 'provider-low' })
+    assert.deepEqual(payload.request_parameters, { temperature: 0.5 })
+    assert.ok(
+      !Object.hasOwn(payload, 'reasoning_rows') && !Object.hasOwn(payload, 'reasoning_enabled')
+    )
+    panel.editingModel.max_completion_tokens = '1M'
+    assert.throws(() => panel.buildModelConfigPayload(), /不能大于上下文窗口/)
+  } finally {
+    unmount()
+  }
+})
+
+test('聊天凭据来源从后台读取并保存，保留其余供应商扩展', () => {
+  const { panel, unmount } = mountPanel()
+  try {
+    panel.openEditProviderModal({
+      ...provider,
+      extra_json: { other: true, chat_api_key_source: 'user_default' }
+    })
+    assert.equal(panel.providerForm.chat_api_key_source, 'user_default')
+    assert.deepEqual(panel.buildProviderPayload().extra_json, {
+      other: true,
+      chat_api_key_source: 'user_default'
+    })
+    panel.openCreateProviderModal()
+    assert.equal(panel.providerForm.chat_api_key_source, 'provider')
   } finally {
     unmount()
   }

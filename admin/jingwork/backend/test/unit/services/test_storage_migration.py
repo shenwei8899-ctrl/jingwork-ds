@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from yuxi import storage_migration
+from yuxi.services.skills import desktop_metadata
 from yuxi.storage_migrations.v071_workdirs import (
     V071ConversationBinding,
     V071WorkdirBinding,
@@ -25,6 +26,12 @@ class _Session:
         return None
 
 
+@pytest.fixture(autouse=True)
+def catalog_migration_boundary(monkeypatch):
+    """编排测试替换投影计算；数据库与文件回填由 PostgreSQL 集成测试验证。"""
+    monkeypatch.setattr(desktop_metadata, "backfill_desktop_metadata", lambda _manager: _async_value(None))
+
+
 @pytest.mark.asyncio
 async def test_storage_migration_reads_legacy_schema_before_cutover(monkeypatch):
     calls: list[object] = []
@@ -41,6 +48,11 @@ async def test_storage_migration_reads_legacy_schema_before_cutover(monkeypatch)
         upgrade_desktop_automation_snapshots=lambda: _async_value(None),
         upgrade_skill_submissions=lambda: _async_value(None),
         upgrade_desktop_conversation_files=lambda: _async_value(None),
+        upgrade_skill_packages=lambda: _async_value(None),
+        prepare_skill_desktop_metadata=lambda: _record(calls, "prepare_catalog"),
+        complete_skill_desktop_metadata=lambda: _record(
+            calls, f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+        ),
         initialize=lambda: calls.append("initialize"),
         schema_migration_lock=lambda: _async_context(calls, "schema_lock"),
         create_schema_version_table=lambda: _record(calls, "create_schema_version_table"),
@@ -101,6 +113,7 @@ async def test_storage_migration_reads_legacy_schema_before_cutover(monkeypatch)
     assert calls.index("proof") < calls.index(("import", workdirs, conversations))
     assert calls.index(("import", workdirs, conversations)) < calls.index("ensure_business_schema")
     assert calls.index("verify") < calls.index(("cleanup", conversations))
+    assert calls.index("prepare_catalog") < calls.index("skills")
     assert calls.index("mark_skills") < calls.index("runtime_identity")
     assert calls[-1] == "close"
 
@@ -120,6 +133,11 @@ async def test_storage_migration_rejects_v071_schema_without_quiescence_proof(mo
         upgrade_desktop_automation_snapshots=lambda: _async_value(None),
         upgrade_skill_submissions=lambda: _async_value(None),
         upgrade_desktop_conversation_files=lambda: _async_value(None),
+        upgrade_skill_packages=lambda: _async_value(None),
+        prepare_skill_desktop_metadata=lambda: _record(calls, "prepare_catalog"),
+        complete_skill_desktop_metadata=lambda: _record(
+            calls, f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+        ),
         initialize=lambda: None,
         schema_migration_lock=lambda: _async_context(calls, "schema_lock"),
         create_schema_version_table=lambda: _record(calls, "create_schema_version_table"),
@@ -155,7 +173,10 @@ async def test_storage_migration_rejects_v071_schema_without_quiescence_proof(mo
 
 
 @pytest.mark.asyncio
-async def test_current_schema_skips_schema_ddl(monkeypatch):
+@pytest.mark.parametrize("business_version", [15, 16, 17])
+@pytest.mark.parametrize("backfill_fails", [False, True])
+async def test_package_upgrade_runs_only_for_previous_schema(monkeypatch, business_version, backfill_fails):
+    """包 DDL 只升级 15；投影回填失败不能宣布业务版本已完成。"""
     calls: list[str] = []
     sessions = [_Session(), _Session(), _Session()]
 
@@ -170,12 +191,17 @@ async def test_current_schema_skips_schema_ddl(monkeypatch):
         upgrade_desktop_automation_snapshots=lambda: _async_value(None),
         upgrade_skill_submissions=lambda: _async_value(None),
         upgrade_desktop_conversation_files=lambda: _async_value(None),
+        upgrade_skill_packages=lambda: _record(calls, "upgrade_skill_packages"),
+        prepare_skill_desktop_metadata=lambda: _record(calls, "prepare_catalog"),
+        complete_skill_desktop_metadata=lambda: _record(
+            calls, f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+        ),
         initialize=lambda: calls.append("initialize"),
         schema_migration_lock=lambda: _async_context(calls, "schema_lock"),
         create_schema_version_table=lambda: _record(calls, "create_schema_version_table"),
         get_schema_versions=lambda: _async_value(
             {
-                "business": storage_migration.BUSINESS_SCHEMA_VERSION,
+                "business": business_version,
                 "knowledge": storage_migration.KNOWLEDGE_SCHEMA_VERSION,
             }
         ),
@@ -209,7 +235,18 @@ async def test_current_schema_skips_schema_ddl(monkeypatch):
     monkeypatch.setattr(storage_migration, "mark_v071_skills_migrated", lambda: calls.append("mark_skills"))
     monkeypatch.setattr(storage_migration, "migrate_runtime_storage_identity", lambda: calls.append("runtime_identity"))
 
-    await storage_migration.main()
+    async def backfill(_manager):
+        """在总入口记录计算时序，并注入回填失败。"""
+        calls.append("backfill_catalog")
+        if backfill_fails:
+            raise RuntimeError("broken catalog backfill")
+
+    monkeypatch.setattr(desktop_metadata, "backfill_desktop_metadata", backfill)
+    if backfill_fails:
+        with pytest.raises(RuntimeError, match="broken catalog backfill"):
+            await storage_migration.main()
+    else:
+        await storage_migration.main()
 
     assert {
         "create_business",
@@ -217,10 +254,16 @@ async def test_current_schema_skips_schema_ddl(monkeypatch):
         "business_schema",
         "knowledge_schema",
         "checkpoint",
-        f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}",
         f"version:knowledge:{storage_migration.KNOWLEDGE_SCHEMA_VERSION}",
     }.isdisjoint(calls)
+    complete = f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+    assert (complete in calls) is not backfill_fails
+    assert calls.index("prepare_catalog") < calls.index("skills") < calls.index("backfill_catalog")
+    if not backfill_fails:
+        assert calls.index("backfill_catalog") < calls.index(complete)
+    assert calls[-1] == "close"
     assert "converge:False" in calls
+    assert ("upgrade_skill_packages" in calls) is (business_version == 15)
 
 
 @pytest.mark.asyncio
@@ -239,6 +282,11 @@ async def test_main_rejects_unsupported_business_schema_before_ddl(monkeypatch, 
         upgrade_desktop_automation_snapshots=lambda: _async_value(None),
         upgrade_skill_submissions=lambda: _async_value(None),
         upgrade_desktop_conversation_files=lambda: _async_value(None),
+        upgrade_skill_packages=lambda: _async_value(None),
+        prepare_skill_desktop_metadata=lambda: _record(calls, "prepare_catalog"),
+        complete_skill_desktop_metadata=lambda: _record(
+            calls, f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+        ),
         initialize=lambda: calls.append("initialize"),
         schema_migration_lock=lambda: _async_context(calls, "schema_lock"),
         create_schema_version_table=lambda: _record(calls, "create_schema_version_table"),
@@ -281,6 +329,11 @@ async def test_supported_legacy_business_schema_is_converged_and_versioned_as_cu
         upgrade_desktop_automation_snapshots=lambda: _async_value(None),
         upgrade_skill_submissions=lambda: _async_value(None),
         upgrade_desktop_conversation_files=lambda: _async_value(None),
+        upgrade_skill_packages=lambda: _async_value(None),
+        prepare_skill_desktop_metadata=lambda: _record(calls, "prepare_catalog"),
+        complete_skill_desktop_metadata=lambda: _record(
+            calls, f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+        ),
         initialize=lambda: calls.append("initialize"),
         schema_migration_lock=lambda: _async_context(calls, "schema_lock"),
         create_schema_version_table=lambda: _record(calls, "create_schema_version_table"),
@@ -343,6 +396,11 @@ async def test_failed_business_migration_does_not_record_version(monkeypatch):
         upgrade_desktop_automation_snapshots=lambda: _async_value(None),
         upgrade_skill_submissions=lambda: _async_value(None),
         upgrade_desktop_conversation_files=lambda: _async_value(None),
+        upgrade_skill_packages=lambda: _async_value(None),
+        prepare_skill_desktop_metadata=lambda: _record(calls, "prepare_catalog"),
+        complete_skill_desktop_metadata=lambda: _record(
+            calls, f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+        ),
         initialize=lambda: calls.append("initialize"),
         schema_migration_lock=lambda: _async_context(calls, "schema_lock"),
         create_schema_version_table=lambda: _record(calls, "create_schema_version_table"),
@@ -394,6 +452,11 @@ async def test_current_schema_does_not_rewrite_workdir_data(monkeypatch):
         upgrade_desktop_automation_snapshots=lambda: _async_value(None),
         upgrade_skill_submissions=lambda: _async_value(None),
         upgrade_desktop_conversation_files=lambda: _async_value(None),
+        upgrade_skill_packages=lambda: _async_value(None),
+        prepare_skill_desktop_metadata=lambda: _record(calls, "prepare_catalog"),
+        complete_skill_desktop_metadata=lambda: _record(
+            calls, f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}"
+        ),
         initialize=lambda: calls.append("initialize"),
         schema_migration_lock=lambda: _async_context(calls, "schema_lock"),
         create_schema_version_table=lambda: _record(calls, "create_schema_version_table"),

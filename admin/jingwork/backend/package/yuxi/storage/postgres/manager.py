@@ -23,7 +23,7 @@ from yuxi.utils import logger
 from yuxi.utils.singleton import SingletonMeta
 
 AGENT_RUN_TERMINAL_STATUS_SQL = ", ".join(f"'{status}'" for status in AGENT_RUN_TERMINAL_STATUSES)
-BUSINESS_SCHEMA_VERSION = 15
+BUSINESS_SCHEMA_VERSION = 17
 KNOWLEDGE_SCHEMA_VERSION = 2
 SCHEMA_VERSION_TABLE = "yuxi_schema_migrations"
 AGENT_RUN_LEASE_SCHEMA_STATEMENTS = (
@@ -623,6 +623,59 @@ class PostgresManager(metaclass=SingletonMeta):
             await conn.execute(text(
                 f"UPDATE {SCHEMA_VERSION_TABLE} SET version = 15, applied_at = CURRENT_TIMESTAMP WHERE domain = 'business'"
             ))
+
+    async def upgrade_skill_packages(self) -> None:
+        """保留既有审核记录，原子增加完整包并扩展标准 Skill 标识。"""
+        async with self.async_engine.begin() as conn:
+            version = await conn.scalar(text(
+                f"SELECT version FROM {SCHEMA_VERSION_TABLE} WHERE domain = 'business' FOR UPDATE"
+            ))
+            if version == 16:
+                return
+            if version != 15:
+                raise RuntimeError(f"Unsupported business schema version: {version}")
+            await conn.execute(text("ALTER TABLE skill_submissions ADD COLUMN IF NOT EXISTS package_payload JSONB NULL"))
+            await conn.execute(text("ALTER TABLE skill_submissions ALTER COLUMN slug TYPE VARCHAR(64)"))
+            await conn.execute(text(
+                f"UPDATE {SCHEMA_VERSION_TABLE} SET version = 16, applied_at = CURRENT_TIMESTAMP WHERE domain = 'business'"
+            ))
+
+    async def prepare_skill_desktop_metadata(self) -> None:
+        """幂等添加目录投影列，回填完成前保留原业务版本。"""
+        async with self.async_engine.begin() as conn:
+            version = await conn.scalar(
+                text(f"SELECT version FROM {SCHEMA_VERSION_TABLE} WHERE domain = 'business' FOR UPDATE")
+            )
+            if version not in (16, 17):
+                raise RuntimeError(f"Unsupported business schema version: {version}")
+            await conn.execute(text("ALTER TABLE skills ADD COLUMN IF NOT EXISTS desktop_metadata JSONB NULL"))
+            await conn.execute(
+                text("ALTER TABLE skill_submissions ADD COLUMN IF NOT EXISTS desktop_metadata JSONB NULL")
+            )
+
+    async def complete_skill_desktop_metadata(self) -> None:
+        """仅在两个目录来源均完成对象投影后原子发布业务版本 17。"""
+        async with self.async_engine.begin() as conn:
+            version = await conn.scalar(
+                text(f"SELECT version FROM {SCHEMA_VERSION_TABLE} WHERE domain = 'business' FOR UPDATE")
+            )
+            if version not in (16, 17):
+                raise RuntimeError(f"Unsupported business schema version: {version}")
+            for table in ("skills", "skill_submissions"):
+                incomplete = await conn.scalar(
+                    text(
+                        f"SELECT EXISTS (SELECT 1 FROM {table} WHERE desktop_metadata IS NULL "
+                        "OR jsonb_typeof(desktop_metadata) <> 'object')"
+                    )
+                )
+                if incomplete:
+                    raise RuntimeError(f"Desktop skill metadata is incomplete in {table}; run the storage migrator")
+            await conn.execute(
+                text(
+                    f"UPDATE {SCHEMA_VERSION_TABLE} SET version = 17, applied_at = CURRENT_TIMESTAMP "
+                    "WHERE domain = 'business'"
+                )
+            )
 
     async def record_schema_version(self, domain: str, version: int) -> None:
         """在对应域迁移完整成功后记录当前版本。"""

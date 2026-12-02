@@ -667,7 +667,9 @@ def test_docker_project_workdir_contract_mounts_shared_posix_roots(monkeypatch, 
 
 def test_docker_rejects_symlink_in_workspace_identity_path(monkeypatch, tmp_path):
     monkeypatch.setenv("PROVISIONER_BACKEND", "memory")
-    _module, backend, captured = _docker_backend_with_running_container(monkeypatch, tmp_path)
+    _module, backend, captured = _docker_backend_with_running_container(
+        monkeypatch, tmp_path
+    )
     shared = backend._user_data_container_path / "shared"
     outside = tmp_path.parent / "outside-user-workspace"
     shared.mkdir(exist_ok=True)
@@ -2028,7 +2030,7 @@ def test_quiescence_gate_waits_for_create_already_in_flight():
 
     def begin_quiescence():
         entered.set()
-        gate.begin()
+        gate.begin(deadline=module.time.monotonic() + 10)
         finished.set()
 
     thread = threading.Thread(target=begin_quiescence)
@@ -2041,3 +2043,65 @@ def test_quiescence_gate_waits_for_create_already_in_flight():
 
     with pytest.raises(RuntimeError, match="quiescing"):
         gate.acquire_create()
+
+
+def test_quiesce_leaves_other_docker_instance_untouched(monkeypatch, tmp_path):
+    """同宿主其他前缀的沙盒不进入当前实例清单，当前实例可独立归零。"""
+    monkeypatch.setenv("PROVISIONER_BACKEND", "memory")
+    module = _load_module()
+    inventory = []
+
+    class Container:
+        status = "running"
+
+        def __init__(self, name):
+            self.name = name
+            self.id = name + "-generation"
+            self.labels = {"sandbox-id": "shared-id"}
+            self.reloaded = False
+
+        def reload(self):
+            self.reloaded = True
+
+        def stop(self, *, timeout):
+            self.status = "exited"
+
+        def remove(self, **_kwargs):
+            inventory.remove(self)
+
+    owned = Container("yuxi-sandbox-shared-id")
+    external = Container("other-sandbox-shared-id")
+    inventory.extend([owned, external])
+    backend = _docker_backend(module, tmp_path, lambda *_args, **_kwargs: None)
+    backend._client.containers.list = lambda **_kwargs: list(inventory)
+    monkeypatch.setattr(backend, "_to_record", lambda item, sid: module.SandboxRecord(sid, "", generation=item.id))
+    monkeypatch.setattr(backend, "_get_container", lambda _sid: owned if owned in inventory else None)
+    monkeypatch.setattr(backend, "_delete_network", lambda _sid: None)
+    monkeypatch.setattr(module, "backend_impl", backend)
+    monkeypatch.setattr(module, "sandbox_quiescence_gate", module.SandboxQuiescenceGate())
+    monkeypatch.setattr(module, "sandbox_operation_pins", module.SandboxOperationPins())
+    monkeypatch.setattr(module.idle_reaper, "forget", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(module.time, "sleep", lambda _seconds: None)
+    result = module.quiesce_sandboxes(timeout_seconds=10)
+    assert result == module.QuiesceSandboxesResponse(ok=True, deleted=1)
+    assert inventory == [external]
+    assert external.status == "running" and not external.reloaded
+
+
+def test_quiesce_create_drain_uses_total_deadline_and_stays_closed(monkeypatch):
+    """创建未排空时以504结束同一预算，超时后不能恢复接收新建。"""
+    monkeypatch.setenv("PROVISIONER_BACKEND", "memory")
+    module = _load_module()
+    gate = module.SandboxQuiescenceGate()
+    gate.acquire_create()
+    monkeypatch.setattr(module, "sandbox_quiescence_gate", gate)
+    ticks = iter([100.0, 102.0])
+    with monkeypatch.context() as scoped:
+        scoped.setattr(module.time, "monotonic", lambda: next(ticks))
+        with pytest.raises(module.HTTPException) as error:
+            module.quiesce_sandboxes(timeout_seconds=1)
+    assert error.value.status_code == 504
+    assert "creates to drain" in error.value.detail
+    with pytest.raises(RuntimeError, match="quiescing"):
+        gate.acquire_create()
+    gate.release_create()

@@ -7,7 +7,7 @@ import json
 from sqlalchemy import select
 
 from test.integration.api.test_octop_experts import accounts  # noqa: F401
-from yuxi.storage.minio.client import get_minio_client
+from yuxi.storage.minio.client import MinIOClient, get_minio_client
 from yuxi.storage.postgres.models_business import DesktopConversationFile
 
 
@@ -99,14 +99,16 @@ async def test_conversation_file_roundtrip_ownership_retry_and_private_download(
             assert len(rows) == 2
             assert {row.user_id for row in rows} == {users[1].id, users[2].id}
             for row in rows:
-                stored = await get_minio_client().adownload_file("desktop-conversation-files", row.object_name)
+                stored = await get_minio_client().adownload_file(
+                    MinIOClient.get_kb_bucket("documents"), row.object_name
+                )
                 assert stored == content
     finally:
         async with sessions() as db:
             for row in await db.scalars(
                 select(DesktopConversationFile).where(DesktopConversationFile.id.in_(uploaded))
             ):
-                await get_minio_client().adelete_file("desktop-conversation-files", row.object_name)
+                await get_minio_client().adelete_file(MinIOClient.get_kb_bucket("documents"), row.object_name)
 
 
 async def test_file_schema_upgrade_is_atomic_idempotent_and_rejects_unknown_versions():

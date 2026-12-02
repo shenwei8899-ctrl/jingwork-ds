@@ -22,10 +22,13 @@ from yuxi.services.skills.edit import (
     delete_skill_node,
     edit_shared_skill_dependencies,
     edit_shared_skill_file,
+    edit_shared_skill_labels,
     export_skill_zip,
     get_skill_tree,
     read_skill_file,
 )
+from yuxi.services.skills.labels import read_skill_labels
+from yuxi.services.skills.resolved import ResolvedSkill
 from yuxi.services.skills.personal import (
     confirm_personal_skill_install_draft,
     delete_personal_skill,
@@ -42,6 +45,7 @@ from yuxi.services.skills.shared import (
     init_builtin_skills,
     is_builtin_skill,
     normalize_skill_share_config,
+    resolved_shared_skill,
     update_skill_enabled,
     update_skill_share_config,
     user_can_manage_skill,
@@ -80,6 +84,14 @@ class SkillDependenciesUpdateRequest(BaseModel):
     mcp_dependencies: list[str] = Field(default_factory=list, description="依赖的 MCP 服务列表")
     skill_dependencies: list[str] = Field(default_factory=list, description="依赖的其他 skill slug 列表")
     expected_revision: str = Field(..., description="读取根级 SKILL.md 时取得的修订值")
+
+
+class SkillLabelsUpdateRequest(BaseModel):
+    """分类字段为空时清除，修订值必填。"""
+
+    library: str = Field(..., max_length=120)
+    category: str = Field(..., max_length=120)
+    expected_revision: str = Field(..., min_length=64, max_length=64)
 
 
 class RemoteSkillSourceRequest(BaseModel):
@@ -553,6 +565,33 @@ async def update_skill_file_route(
         raise HTTPException(status_code=500, detail="更新技能文件失败")
 
 
+@skills.put("/{slug}/labels")
+async def update_skill_labels_route(
+    slug: str,
+    payload: SkillLabelsUpdateRequest,
+    current_user: User = Depends(get_required_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """保存当前用户可管理的共享技能分类。"""
+    try:
+        item, revision = await edit_shared_skill_labels(
+            db,
+            slug=slug,
+            library=payload.library,
+            category=payload.category,
+            expected_revision=payload.expected_revision,
+            operator=current_user,
+        )
+        return {"success": True, "data": {"skill": _serialize_skill_for_user(item, current_user), "revision": revision}}
+    except SkillEditConflict as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    except ValueError as e:
+        _raise_from_value_error(e)
+    except Exception:
+        logger.exception("Failed to update skill labels")
+        raise HTTPException(status_code=500, detail="更新技能分类失败") from None
+
+
 @skills.put("/{slug}/dependencies")
 async def update_skill_dependencies_route(
     slug: str,
@@ -681,6 +720,8 @@ def _summarize_results(results: list[dict]) -> dict[str, int]:
 def _serialize_skill_for_user(item, user: User) -> dict:
     """为 Skill 描述附加当前用户的管理权限。"""
     data = item.to_dict()
+    source = item if isinstance(item, ResolvedSkill) else resolved_shared_skill(item)
+    data.update(read_skill_labels(source.source_dir))
     data["can_manage"] = user_can_manage_skill(user, item)
     data["effective_permission"] = resolve_skill_permission(user, item).value
     data["is_builtin"] = is_builtin_skill(item)

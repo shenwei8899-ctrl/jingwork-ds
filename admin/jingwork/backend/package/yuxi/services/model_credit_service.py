@@ -96,7 +96,10 @@ async def reserve_call(uid, requested_model, input_tokens, *, thread_id=None):
         if spec not in allowed:
             raise HTTPException(403, "当前账号无权使用所选企业模型")
         info = model_cache.get_model_info(spec)
-        if not info or not info.api_key or not info.api_key.isascii() or any(c.isspace() for c in info.api_key):
+        if not info or (
+            info.extra.get("chat_api_key_source") != "user_default"
+            and (not info.api_key or not info.api_key.isascii() or any(c.isspace() for c in info.api_key))
+        ):
             raise HTTPException(503, "模型凭据未正确配置，请联系管理员")
         price = policy["prices"].get(spec)
         if not price:

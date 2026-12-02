@@ -16,6 +16,8 @@ Yuxi 在「智能体 → 模型供应商」中统一管理聊天、嵌入和重�
 
 ## 凭证怎么保存
 
+「聊天与目录 API Key 来源」可选择供应商凭据或当前登录用户的默认 Key。企业模型网关支持 IAM 默认 Key 时，选择后者：服务端在每次聊天调用及 Models 目录查询前读取本次调用者的默认 Key，以 `Authorization: Bearer` 发送，不缓存、不下发到桌面。静态 Authorization 不覆盖该 Key；读取失败会终止请求，不回退供应商共享 Key。默认 Key 必须具备目标网关的模型权限，测试账号使用对应测试网关地址。仅向可信企业模型网关启用这一来源。非聊天模型继续使用下方供应商凭据。
+
 供应商支持两种凭证来源：环境变量适合生产环境，页面直接填写适合本地测试。使用环境变量时，在供应商的「API Key Env」字段填写变量名（例如 `SILICONFLOW_API_KEY`），密钥本身放在 API/worker 容器环境中，不落数据库；直接填写的凭证保存在数据库中，只应在明确接受这个代价的环境使用。
 
 修改容器环境变量后需要重新创建读取它的 API 和 worker，供应商页面的保存不会替你更新容器：
@@ -80,28 +82,24 @@ siliconflow-cn:Pro/BAAI/bge-m3
 
 ## 配置聊天模型的请求参数
 
-OpenAI Completions API 兼容供应商的 `chat` 模型可以配置「模型请求参数 JSON」。Yuxi 会把它作为 OpenAI SDK 的 `extra_body` 合并到请求体顶层，用于支持不同供应商的思考或推理参数。
+OpenAI 兼容供应商使用 Chat Completions。Base URL 填写包含部署路径和版本前缀的 API 基础地址，例如 `https://models.example.com/v1`；模型目录路径填写 `/models`，不要再次添加版本前缀，也不要把 `/chat/completions` 填入 Base URL。供应商表单的「验证模型目录」读取当前草稿，不保存配置或启用模型。
 
-当前允许的顶层字段是：
+在模型编辑弹窗中填写上下文窗口、最大输出 Token 数，勾选文本或图片输入类型。Token 数接受正整数及 K/M 单位（K=1000，M=1000000），输出上限不能大于上下文窗口。远程目录没有报告的能力由管理员依据服务规格和实测填写。
 
-| 字段 | 常见用途 |
-| --- | --- |
-| `enable_thinking` | 开关式思考配置 |
-| `thinking_budget` | 思考 Token 预算 |
-| `thinking` | 供应商的思考配置对象 |
-| `reasoning` | 推理配置对象 |
-| `reasoning_effort` | OpenAI 风格的推理强度 |
+推理等级开关开启后，可以添加 `minimal`、`low`、`medium`、`high`、`xhigh`、`max` 档位，并填写该服务实际接受的 `reasoning_effort` 值。`off` 的 API 值可留空，表示省略该参数；服务要求显式关闭时填写如 `none` 的值。档位名称用于客户端选择，模型是否区分预算由服务实现决定。配置推理档位后，标准和扩展参数中均不能再固定 `reasoning_effort`。
 
-示例：
+保存后，桌面端按当前账号权限读取能力列表，在登录、模型刷新、窗口重新激活和每 30 秒的账号校验后同步上下文窗口、输出上限、输入类型及推理映射。服务端仍执行模型授权及输出额度上限；桌面输入更小的输出上限会被保留。已停用的默认推理档位会被清除，旧会话提交失效档位时返回要求刷新模型配置的错误。
+
+「标准请求参数 JSON」用于 `temperature`、`top_p`、`max_tokens` 或 `max_completion_tokens` 等受支持字段；两种输出上限字段不能同时设置。「服务扩展参数 JSON」通过 SDK 的 `extra_body` 放到请求体顶层，例如：
 
 ```json
 {
-  "enable_thinking": true,
-  "thinking_budget": 1024
+  "chat_template_kwargs": { "enable_thinking": true },
+  "thinking_token_budget": 2048
 }
 ```
 
-白名单只限制顶层字段，字段内部结构和可用取值由供应商校验。参数是否生效取决于模型和供应商接口，Yuxi 不会把不支持的字段转换成另一种格式。Anthropic、Gemini 等非 OpenAI 兼容供应商不能使用这组 `extra_body` 覆盖。
+扩展参数还支持 `enable_thinking`、`thinking_budget`、`thinking`、`reasoning` 和未配置推理档位时的 `reasoning_effort`。扩展字段的实际语义和可用取值由供应商决定；`thinking_token_budget` 和 `chat_template_kwargs` 属于服务扩展。Anthropic、Gemini 供应商不能使用这组 `extra_body` 覆盖。
 
 ## 按用户统计模型用量
 

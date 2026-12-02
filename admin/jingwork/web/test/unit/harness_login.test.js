@@ -80,10 +80,10 @@ test('普通浏览器中的同名请求保留手动授权', async () => {
 })
 
 
-test('旧设备名称与新设备名称均显示 JingWork，并使用可读状态和时间', async () => {
-  for (const key_name of ['DeepSeek Harness', 'JingWork']) {
+test('旧设备名称与新设备名称均显示小竞同学，并使用可读状态和时间', async () => {
+  for (const key_name of ['DeepSeek Harness', 'JingWork', 'Jing Work', '小竞同学']) {
     const { state } = await mountAuthorization({ key_name, status: 'pending', expires_at: '2026-11-11T12:47:12.345826Z' })
-    assert.equal(state.applicationName.value, 'JingWork')
+    assert.equal(state.applicationName.value, '小竞同学')
     assert.equal(state.statusLabel.value, '等待确认')
     assert.equal(state.canApprove.value, true)
     assert.match(state.expiryLabel.value, /2026.*11.*11/)

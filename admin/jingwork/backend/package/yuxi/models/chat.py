@@ -16,12 +16,17 @@ from pydantic import Field, SecretStr
 
 from yuxi import get_version
 from yuxi.models.providers.cache import USER_UID_SIGNATURE_SECRET_ENV, ModelInfo, model_cache
+from yuxi.models.openai_compat import OpenAIRequestParameters
 from yuxi.utils import get_docker_safe_url, logger
 
 USER_UID_HEADER = "x-yuxi-uid"
 USER_UID_ENCODING_HEADER = "x-yuxi-uid-encoding"
 USER_UID_TIMESTAMP_HEADER = "x-yuxi-uid-ts"
 USER_UID_SIGNATURE_HEADER = "x-yuxi-uid-sig"
+
+
+class ModelCapabilityError(ValueError):
+    """客户端选择的模型能力已被后台配置停用；请求尚未发往供应商。"""
 
 
 def load_chat_model(
@@ -31,6 +36,7 @@ def load_chat_model(
     uid: str | None = None,
     managed: bool = True,
     relay_credentials: dict | None = None,
+    user_api_key: SecretStr | None = None,
     **kwargs,
 ) -> BaseChatModel:
     """加载模型：绑定 OpenCode 会话路由，登记需要在每次发送时签名的用户 UID。"""
@@ -42,14 +48,37 @@ def load_chat_model(
             model_spec=fully_specified_name, uid=str(uid), session_id=session_id, model_kwargs=kwargs
         )
     info = _require_chat_model_info(fully_specified_name)
-    if info.provider_id == "keenlight" and relay_credentials is None:
+    parameters = dict(info.request_parameters)
+    if "max_tokens" in kwargs:
+        parameters.pop("max_completion_tokens", None)
+    if "max_completion_tokens" in kwargs:
+        parameters.pop("max_tokens", None)
+    kwargs = {**parameters, **kwargs}
+    if info.max_output_tokens is not None:
+        token_field = "max_completion_tokens" if "max_completion_tokens" in kwargs else "max_tokens"
+        kwargs[token_field] = min(kwargs.get(token_field) or info.max_output_tokens, info.max_output_tokens)
+    if "reasoning_effort" in kwargs and info.reasoning_efforts is not None:
+        if info.reasoning_efforts is False or kwargs["reasoning_effort"] not in info.reasoning_efforts.values():
+            raise ModelCapabilityError("所选推理等级已停用或不受当前模型支持，请刷新模型配置")
+    uses_user_key = info.extra.get("chat_api_key_source", "provider") == "user_default"
+    if info.provider_id == "keenlight" and relay_credentials is None and not uses_user_key:
         raise ValueError("中转站模型必须通过已认证账号的统一模型入口调用")
 
-    api_key = info.api_key
+    if uses_user_key and user_api_key is None:
+        raise ValueError("当前模型使用用户默认 Key，请通过已认证账号调用")
+    api_key = user_api_key.get_secret_value() if uses_user_key else info.api_key
     base_url = get_docker_safe_url(info.base_url)
-    if relay_credentials is not None:
+    if relay_credentials is not None and not uses_user_key:
         api_key = relay_credentials["api_key"]
         base_url = relay_credentials["base_url"]
+    if info.headers:
+        kwargs["default_headers"] = {**info.headers, **(kwargs.get("default_headers") or {})}
+    if uses_user_key:
+        kwargs["default_headers"] = {
+            name: value
+            for name, value in (kwargs.get("default_headers") or {}).items()
+            if name.lower() != "authorization"
+        }
     if info.provider_id in {"opencode", "opencode-go"}:
         kwargs["default_headers"] = {
             **(kwargs.get("default_headers") or {}),
@@ -59,6 +88,9 @@ def load_chat_model(
     if info.request_body_overrides:
         extra_body = dict(kwargs.get("extra_body") or {})
         extra_body.update(info.request_body_overrides)
+        for field in OpenAIRequestParameters.model_fields:
+            if field in kwargs:
+                extra_body.pop(field, None)
         kwargs = {**kwargs, "extra_body": extra_body}
 
     signing_uid = _resolve_user_uid(info, uid)
@@ -94,17 +126,7 @@ def load_chat_model(
         base_url=base_url,
         stream_usage=True,
         user_uid=signing_uid,
-        preserve_reasoning=info.provider_id
-        in {
-            "siliconflow",
-            "siliconflow-cn",
-            "opencode",
-            "opencode-go",
-            "zhipuai",
-            "zhipuai-coding-plan",
-            "zai",
-            "zai-coding-plan",
-        },
+        preserve_reasoning=True,
         **kwargs,
     )
 
@@ -170,6 +192,12 @@ class ChatCompletionsAdapter(ChatOpenAI):
         if reasoning := _reasoning_content(raw):
             # lc_ 索引支持 v1 多片合并，并与整数工具索引隔离。
             blocks.insert(0, {"type": "reasoning", "reasoning": reasoning, "index": "lc_reasoning"})
+            field = (
+                "reasoning_content"
+                if isinstance(raw.get("reasoning_content"), str) and raw["reasoning_content"]
+                else "reasoning"
+            )
+            message.additional_kwargs[field] = reasoning
         message.content = blocks
         message.response_metadata["output_version"] = "v1"
 
@@ -197,7 +225,13 @@ class ChatCompletionsAdapter(ChatOpenAI):
                 block.get("reasoning", "") for block in original.content_blocks if block["type"] == "reasoning"
             ) or _reasoning_content(original.additional_kwargs)
             if reasoning:
-                wire["reasoning_content"] = reasoning
+                field = (
+                    "reasoning"
+                    if original.additional_kwargs.get("reasoning")
+                    and not original.additional_kwargs.get("reasoning_content")
+                    else "reasoning_content"
+                )
+                wire[field] = reasoning
 
 
 def normalize_tool_call_chunks(message: AIMessageChunk) -> None:

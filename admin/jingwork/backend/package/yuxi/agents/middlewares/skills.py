@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import PurePosixPath
 from typing import Annotated, Any, NotRequired
 
+from fastapi import HTTPException
 from deepagents.middleware._utils import append_to_system_message
 from deepagents.middleware.skills import SKILLS_SYSTEM_PROMPT
 from langchain.agents import AgentState
@@ -173,10 +174,12 @@ class SkillsMiddleware(AgentMiddleware):
         async def load_mcp_tools(server_name: str) -> list:
             """加载单个 MCP 服务器的工具"""
             try:
-                mcp_tools = await get_enabled_mcp_tools(server_name)
+                mcp_tools = await get_enabled_mcp_tools(server_name, uid=context.uid)
                 if not mcp_tools:
                     logger.warning(f"SkillsMiddleware: mcp dependency unavailable, skip: {server_name}")
                 return mcp_tools
+            except (HTTPException, PermissionError):
+                raise
             except Exception as e:
                 logger.warning(f"SkillsMiddleware: failed to load mcp dependency '{server_name}': {e}")
                 return []

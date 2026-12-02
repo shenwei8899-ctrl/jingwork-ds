@@ -475,11 +475,15 @@ class SandboxQuiescenceGate:
         self._started = False
         self._active_creates = 0
 
-    def begin(self) -> None:
+    def begin(self, *, deadline: float) -> None:
+        """拒绝新建并在同一截止时间前排空 create；超时后保持停写状态。"""
         with self._condition:
             self._started = True
             while self._active_creates:
-                self._condition.wait()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise SandboxQuiesceTimeoutError
+                self._condition.wait(timeout=remaining)
 
     def acquire_create(self) -> None:
         with self._condition:
@@ -1268,7 +1272,7 @@ class LocalContainerProvisionerBackend:
         for container in containers:
             labels = container.labels or {}
             sandbox_id = labels.get("sandbox-id")
-            if sandbox_id:
+            if sandbox_id and container.name == self._container_name(sandbox_id):
                 container.reload()
                 records.append(self._to_record(container, sandbox_id))
         return records
@@ -2086,8 +2090,14 @@ def quiesce_sandboxes(timeout_seconds: int = 180):
     """禁止新建运行时，删除全部 Sandbox 并等待权威枚举归零。"""
     if timeout_seconds < 1 or timeout_seconds > 900:
         raise HTTPException(status_code=400, detail="invalid quiesce timeout")
-    sandbox_quiescence_gate.begin()
     deadline = time.monotonic() + timeout_seconds
+    try:
+        sandbox_quiescence_gate.begin(deadline=deadline)
+    except SandboxQuiesceTimeoutError as exc:
+        raise HTTPException(
+            status_code=504,
+            detail="timed out waiting for sandbox creates to drain",
+        ) from exc
     deleted_ids: set[str] = set()
     while True:
         try:

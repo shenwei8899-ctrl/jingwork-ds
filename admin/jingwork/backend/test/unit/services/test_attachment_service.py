@@ -67,7 +67,9 @@ class FakeUpload:
 
 
 class FakeMinioClient:
-    KB_BUCKETS = {"documents": "knowledgebases"}
+    @classmethod
+    def get_kb_bucket(cls, _kind):
+        return "knowledgebases"
 
     def __init__(self):
         self.objects: dict[tuple[str, str], bytes] = {}

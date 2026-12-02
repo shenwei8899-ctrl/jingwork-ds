@@ -22,7 +22,7 @@ def test_build_kb_image_proxy_url_rejects_invalid_object_name(object_name):
 
 
 async def test_prepare_item_metadata_preserves_uploaded_file_size():
-    item = "minio://knowledgebases/db/upload/demo.txt"
+    item = "minio://jingwork-knowledgebases/db/upload/demo.txt"
     params = {
         "content_hashes": {item: "hash"},
         "file_sizes": {item: 1234},
@@ -35,7 +35,7 @@ async def test_prepare_item_metadata_preserves_uploaded_file_size():
 
 
 async def test_prepare_item_metadata_uses_source_path_as_display_filename():
-    item = "minio://knowledgebases/db/upload/intro_1710000000000.md"
+    item = "minio://jingwork-knowledgebases/db/upload/intro_1710000000000.md"
     params = {
         "content_hashes": {item: "hash"},
         "source_path": "guides/setup/Intro.MD",
@@ -49,7 +49,7 @@ async def test_prepare_item_metadata_uses_source_path_as_display_filename():
 
 
 async def test_prepare_item_metadata_preserves_preprocessed_file_size():
-    item = "minio://knowledgebases/db/upload/page.html"
+    item = "minio://jingwork-knowledgebases/db/upload/page.html"
     params = {
         "_preprocessed_map": {
             item: {

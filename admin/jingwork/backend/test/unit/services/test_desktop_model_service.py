@@ -23,6 +23,7 @@ def setup(monkeypatch):
         api_key_env=None,
         base_url="http://other.internal/v1",
         headers_json={"x-company": "example"},
+        extra_json={},
     )
     monkeypatch.setattr(
         service,
@@ -133,9 +134,20 @@ async def test_catalog_uses_enabled_chat_models_and_preserves_image_capabilities
 async def test_unmanaged_catalog_defaults_to_text_and_filters_non_chat_models(setup, monkeypatch):
     setup.provider_id = "other"
     setup.enabled_models = [{"id": "chat", "display_name": "Other"}, {"id": "rerank", "type": "rerank"}]
-    monkeypatch.setattr(service, "effective_policy", AsyncMock(return_value={"managed": False, "default_model": "missing"}))
+    monkeypatch.setattr(
+        service, "effective_policy", AsyncMock(return_value={"managed": False, "default_model": "missing"})
+    )
     monkeypatch.setattr(service, "get_all_model_providers", AsyncMock(return_value=[setup]))
     assert await service.desktop_model_catalog(None, "member") == {
         "models": [{"id": "other:chat", "name": "Other", "provider": "other", "input": ["text"]}],
         "default_model": None,
+    }
+
+
+@pytest.mark.asyncio
+async def test_default_user_key_source_forces_gateway_without_credential_distribution(setup):
+    setup.extra_json = {"chat_api_key_source": "user_default"}
+    assert await service.desktop_model_config(None, "member", "company:local/model") == {
+        "mode": "gateway",
+        "spec": "company:local/model",
     }

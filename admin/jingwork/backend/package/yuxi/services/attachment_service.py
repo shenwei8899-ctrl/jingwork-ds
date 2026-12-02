@@ -287,7 +287,7 @@ async def upload_tmp_attachment_view(*, file: UploadFile, current_uid: str) -> d
     file_size = len(file_content)
     tmp_file_id, object_name = _make_tmp_attachment_object(str(current_uid), file_name)
     minio_client = get_minio_client()
-    bucket_name = minio_client.KB_BUCKETS["documents"]
+    bucket_name = minio_client.get_kb_bucket("documents")
     try:
         upload_result = await minio_client.aupload_file(
             bucket_name=bucket_name,
@@ -326,7 +326,7 @@ async def parse_tmp_attachment_view(
 ) -> dict:
     """解析用户 tmp 附件并把 markdown 写回 tmp。"""
     minio_client = get_minio_client()
-    bucket_name = minio_client.KB_BUCKETS["documents"]
+    bucket_name = minio_client.get_kb_bucket("documents")
 
     tmp_file_id, safe_name = _require_tmp_object_section(object_name, str(current_uid), "original")
     default_ocr_engine = "rapid_ocr"
@@ -384,7 +384,7 @@ async def confirm_tmp_thread_attachments_view(
     )
     workdir = binding.workdir
     minio_client = get_minio_client()
-    bucket_name = minio_client.KB_BUCKETS["documents"]
+    bucket_name = minio_client.get_kb_bucket("documents")
     added_records: list[dict] = []
     confirmed_tmp_ids: list[str] = []
     try:

@@ -23,7 +23,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy.orm import declarative_base, query_expression, relationship
 from yuxi.storage.minio.client import normalize_public_minio_url
 from yuxi.utils.datetime_utils import duration_ms, format_utc_datetime, utc_now_naive
 
@@ -366,6 +366,11 @@ class Skill(Base):
     dir_path = Column(String(512), nullable=False, comment="共享技能目录路径（相对 Skill 数据根目录）")
     version = Column(String(64), nullable=True, comment="技能版本（内置 skill 使用语义化版本）")
     content_hash = Column(String(128), nullable=True, comment="技能目录内容哈希（内置 skill 安装时计算）")
+    desktop_metadata = Column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"),
+        nullable=True,
+        comment="发布时生成的桌面目录字段；不包含授权结果",
+    )
     share_config = Column(JSON_VALUE, nullable=False, comment="共享权限配置")
     enabled = Column(Boolean, nullable=False, default=True, comment="是否启用")
     created_by = Column(String(64), nullable=True)
@@ -396,19 +401,30 @@ class Skill(Base):
 
 
 class SkillSubmission(Base):
-    """桌面 Markdown Skill 的不可变内容版本及人工审核结果。"""
+    """桌面 Skill 正文与完整资源包的不可变版本及审核结果。"""
 
     __tablename__ = "skill_submissions"
     __table_args__ = (
         UniqueConstraint("created_by", "content_hash", name="uq_skill_submission_content"),
-        CheckConstraint("status IN ('pending', 'approved', 'rejected', 'withdrawn')", name="ck_skill_submission_status"),
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected', 'withdrawn')", name="ck_skill_submission_status"
+        ),
     )
 
     id = Column(String(36), primary_key=True)
-    slug = Column(String(32), nullable=False)
+    slug = Column(String(64), nullable=False)
     name = Column(String(120), nullable=False)
     description = Column(Text, nullable=False)
     content = Column(Text, nullable=False)
+    package_payload = Column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"), nullable=True
+    )
+    desktop_metadata = Column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"),
+        nullable=True,
+        comment="不可变提交的桌面目录字段；不包含正文或资源字节",
+    )
+    package_files = query_expression()
     content_hash = Column(String(64), nullable=False)
     created_by = Column(String(64), nullable=False, index=True)
     submitted_by = Column(String(128), nullable=False)
@@ -1476,9 +1492,7 @@ class ModelCreditBalance(Base):
     """以月份和账号为边界的已消耗与预占积分。"""
 
     __tablename__ = "model_credit_balances"
-    __table_args__ = (
-        CheckConstraint("spent >= 0 AND reserved >= 0", name="ck_model_credit_nonnegative"),
-    )
+    __table_args__ = (CheckConstraint("spent >= 0 AND reserved >= 0", name="ck_model_credit_nonnegative"),)
     scope = Column(String(100), primary_key=True)
     period = Column(String(7), primary_key=True)
     spent = Column(Numeric(24, 6), nullable=False, default=0)

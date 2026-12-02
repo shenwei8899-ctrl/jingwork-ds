@@ -78,9 +78,20 @@ const pdfjsCmapsPlugin = {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // eslint-disable-next-line no-undef
   const env = loadEnv(mode, process.cwd(), '')
+  if (
+    command === 'serve' &&
+    (!/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(env.MINIO_BUCKET_PREFIX || '') ||
+      env.MINIO_BUCKET_PREFIX.trim() !== env.MINIO_BUCKET_PREFIX)
+  ) {
+    throw new Error('MINIO_BUCKET_PREFIX must explicitly configure a valid bucket prefix')
+  }
+  const publicBucket = env.MINIO_PUBLIC_BUCKET ?? `${env.MINIO_BUCKET_PREFIX}-public`
+  if (command === 'serve' && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(publicBucket)) {
+    throw new Error('MINIO_PUBLIC_BUCKET must configure a valid physical bucket name')
+  }
   return {
     base: env.VITE_APP_BASE_PATH || '/',
     plugins: [vue(), modelMetadataPlugin, pdfjsCmapsPlugin],
@@ -95,7 +106,7 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_API_URL || 'http://api:5050',
           changeOrigin: true
         },
-        '^/minio/public/': {
+        ['^/minio/(?:public|' + publicBucket + ')/']: {
           target: env.VITE_MINIO_URL || 'http://minio:9000',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/minio/, '')

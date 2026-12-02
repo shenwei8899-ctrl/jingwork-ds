@@ -79,6 +79,12 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml --profile all up 
 
 ## 3. 升级到 v0.7.3
 
+### 技能目录投影升级
+
+业务 Schema 17 为共享技能与审核提交增加 `desktop_metadata`。独立 `storage-migrator` 先添加字段，再迁移历史来源、回填发布投影，校验完整后才记录版本 17；回填失败保留原版本，可修复来源后重新执行。回填与重复执行保留技能及审核版本的排序时间。升级前备份 PostgreSQL 和技能来源，在本页规定的停写窗口用目标版本运行迁移器，成功后协调启动同版本 API 与 worker；不要混用旧代码或手工降低版本号。
+
+验收时确认迁移器退出码为 0、`/api/system/ready` 就绪，并使用普通用户读取 `/api/enterprise/skills` 核对分类和授权范围。目录缺少投影返回 503，需完成迁移后重试；接口不回退到逐文件扫描。投影只影响目录字段，正文与资源仍来自已发布来源，具体行为见[技能管理](../agents/skills-management.md#维护技能分类)。
+
 ### 从 v0.7.2 升级的变化
 
 `v0.7.2` 正式版的 Schema 基线是 business=2、knowledge=1。迁移器一次补齐业务结构并记录 business=7，知识域升级到 knowledge=2；无需逐级执行 3～6。业务版本号保留开发期间的 revision，不与产品版本号一一对应。未发布的中间 Schema 会被明确拒绝；不要手工修改版本表绕过结构校验。

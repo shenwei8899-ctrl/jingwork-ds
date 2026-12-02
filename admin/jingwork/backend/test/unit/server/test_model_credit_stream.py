@@ -32,7 +32,12 @@ async def test_stream_forwards_content_and_reports_usage_only_once(monkeypatch):
     monkeypatch.setattr(router, "effective_policy", policy)
     monkeypatch.setattr(router, "load_chat_model", lambda *args, **kwargs: Model())
     response = await router.desktop_completion(
-        {"stream": True, "messages": [{"role": "user", "content": "hello"}]},
+        {
+            "store": False,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [{"role": "user", "content": "hello"}],
+        },
         user=SimpleNamespace(uid="test-user"),
         db=None,
     )
@@ -40,7 +45,7 @@ async def test_stream_forwards_content_and_reports_usage_only_once(monkeypatch):
     items = [
         json.loads(line[6:]) for line in output.splitlines() if line.startswith("data: ") and line != "data: [DONE]"
     ]
-    assert "".join(item["choices"][0]["delta"].get("content", "") for item in items) == "你好"
+    assert "".join(item["choices"][0]["delta"].get("content", "") for item in items if item["choices"]) == "你好"
     usages = [item["usage"] for item in items if item.get("usage") is not None]
     assert usages == [
         {"prompt_tokens": 12, "completion_tokens": 2, "total_tokens": 14, "prompt_tokens_details": {"cached_tokens": 4}}
@@ -101,7 +106,9 @@ async def test_explicit_model_is_preserved_and_unauthorized_model_is_rejected(mo
     assert result["model"] == "test:selected"
     assert seen == ["test:selected"]
     with pytest.raises(HTTPException) as error:
-        await router.desktop_completion({"model": "test:denied", "messages": []}, SimpleNamespace(uid="user"), None)
+        await router.desktop_completion(
+            {"model": "test:denied", "messages": [{"role": "user", "content": "hi"}]}, SimpleNamespace(uid="user"), None
+        )
     assert error.value.status_code == 403
     assert seen == ["test:selected"]
 
@@ -126,6 +133,37 @@ async def test_provider_permission_error_is_not_a_retryable_gateway_500(monkeypa
     monkeypatch.setattr(router, "effective_policy", policy)
     monkeypatch.setattr(router, "load_chat_model", lambda *args, **kwargs: Denied())
     with pytest.raises(HTTPException) as error:
-        await router.desktop_completion({"model": "test:model", "messages": []}, SimpleNamespace(uid="user"), None)
+        await router.desktop_completion(
+            {"model": "test:model", "messages": [{"role": "user", "content": "hi"}]}, SimpleNamespace(uid="user"), None
+        )
     assert error.value.status_code == 403
     assert "套餐" in error.value.detail
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stream", [False, True])
+async def test_removed_reasoning_level_returns_actionable_422_before_stream_headers(monkeypatch, stream):
+    from fastapi import HTTPException
+    from yuxi.models.chat import ModelCapabilityError
+
+    class ChangedModel:
+        async def ainvoke(self, messages):
+            raise ModelCapabilityError("所选推理等级已停用，请刷新模型配置")
+
+        async def astream(self, messages):
+            raise ModelCapabilityError("所选推理等级已停用，请刷新模型配置")
+            yield
+
+    async def policy(uid, db):
+        return {"managed": True, "default_model": "test:model"}
+
+    monkeypatch.setattr(router, "effective_policy", policy)
+    monkeypatch.setattr(router, "load_chat_model", lambda *args, **kwargs: ChangedModel())
+    with pytest.raises(HTTPException) as error:
+        await router.desktop_completion(
+            {"stream": stream, "reasoning_effort": "removed", "messages": [{"role": "user", "content": "hi"}]},
+            SimpleNamespace(uid="user"),
+            None,
+        )
+    assert error.value.status_code == 422
+    assert "刷新模型配置" in error.value.detail

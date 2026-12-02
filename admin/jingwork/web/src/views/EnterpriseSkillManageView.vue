@@ -10,8 +10,11 @@ const skillPanel = ref(null)
 <template>
   <div class="enterprise-skill-manage">
     <PageHeader title="Skill 管理" :loading="skillPanel?.loading || false" :show-border="true" />
-    <SkillSubmissionReview />
-    <SkillCardList ref="skillPanel" />
+    <SkillCardList ref="skillPanel">
+      <template #before-skills>
+        <SkillSubmissionReview />
+      </template>
+    </SkillCardList>
   </div>
 </template>
 

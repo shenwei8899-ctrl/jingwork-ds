@@ -33,6 +33,7 @@ docker compose up -d --force-recreate api worker
 - 模型供应商、聊天模型、嵌入模型和重排模型：[模型配置](../intro/model-config.md)。
 - OCR 引擎和各服务凭证：[文档处理与 OCR](./document-processing.md)，其中字段读取规则遵循本页的优先级。
 - 沙盒应用层与 provisioner：[沙盒配置与运维](./sandbox-operations.md)。
+- MinIO、Milvus、Neo4j 的必填启动命名配置与存量处理：[共享存储隔离与迁移](./storage-namespaces.md)。
 - 环境变量集中在仓库根 `.env.template`，不另外维护重复配置清单；Agent 并发相关变量的联动核算见 [Agent 并发容量](./agent-concurrency-capacity.md)。
 
 ## 修改后的确认方式

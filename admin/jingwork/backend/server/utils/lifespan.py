@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from yuxi.agents.mcp.service import ensure_builtin_mcp_servers_in_db
 from yuxi.models.providers.service import ensure_builtin_model_providers_in_db
 from yuxi.services.run_queue_service import close_queue_clients, get_redis_client
+from yuxi.services.iam_service import close_iam_http_client
 from yuxi.storage.postgres.manager import pg_manager
 from yuxi.utils import logger
 from yuxi.agents.backends.sandbox import init_sandbox_provider, shutdown_sandbox_provider
@@ -52,12 +53,26 @@ async def _initialize_startup_component(
 async def _startup(app: FastAPI) -> None:
     """取得 API 运行资源并发布结构化启动状态。"""
 
+    from yuxi.storage.names import validate_storage_namespace_config
+
+    validate_storage_namespace_config()
     app.state.startup_complete = False
     app.state.startup_components = {}
 
-    from yuxi.services.iam_service import get_iam_config
+    from yuxi.services.iam_service import get_iam_config, initialize_iam_http_client
 
     await _initialize_startup_component(app, name="iam_configuration", required=True, operation=get_iam_config)
+
+    def initialize_iam_client() -> None:
+        """将当前 API 实例拥有的连接池句柄交给 lifespan 清理。"""
+        app.state.iam_http_client = initialize_iam_http_client(get_iam_config())
+
+    await _initialize_startup_component(
+        app,
+        name="iam_http_client",
+        required=True,
+        operation=initialize_iam_client,
+    )
 
     await _initialize_startup_component(
         app,
@@ -214,12 +229,14 @@ async def lifespan(app: FastAPI):
 
     app.state.startup_complete = False
     app.state.startup_components = {}
+    app.state.iam_http_client = None
     try:
         await _startup(app)
         yield
     finally:
         app.state.startup_complete = False
         await _shutdown_component("sandbox_provider", shutdown_sandbox_provider)
+        await _shutdown_component("iam_http_client", lambda: close_iam_http_client(app.state.iam_http_client))
         await _shutdown_component("queue_clients", close_queue_clients)
         await _shutdown_component("neo4j", _close_neo4j_connection)
         await _shutdown_component("postgres", pg_manager.close)

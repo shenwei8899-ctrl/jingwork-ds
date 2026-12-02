@@ -22,16 +22,20 @@ class DynamicToolMiddleware(AgentMiddleware):
             mcp_servers: 需要预加载的 MCP 服务器列表（可选）
         """
         super().__init__()
-        self.tools: list[Any] = base_tools
+        self.tools: list[Any] = list(base_tools)
         self._all_mcp_tools: dict[str, list[Any]] = {}  # 所有已加载的 MCP 工具
         self._mcp_servers = mcp_servers or []
+        self._mcp_uid: str | None = None
 
-    async def initialize_mcp_tools(self) -> None:
+    async def initialize_mcp_tools(self, *, uid: str) -> None:
         """异步初始化：预加载所有可能用到的 MCP 工具"""
+        if self._mcp_uid is not None and self._mcp_uid != uid:
+            raise PermissionError("MCP 中间件不能跨用户复用，请为当前用户创建独立实例")
+        self._mcp_uid = uid
         for mcp_name in self._mcp_servers:
             if mcp_name not in self._all_mcp_tools:
                 logger.info(f"Pre-loading MCP tools from: {mcp_name}")
-                mcp_tools = await get_mcp_tools(mcp_name)
+                mcp_tools = await get_mcp_tools(mcp_name, uid=uid)
                 self._all_mcp_tools[mcp_name] = mcp_tools
                 # 将 MCP 工具注册到 middleware.tools
                 self.tools.extend(mcp_tools)
@@ -44,6 +48,9 @@ class DynamicToolMiddleware(AgentMiddleware):
         # 从 runtime context 获取配置
         selected_tools = request.runtime.context.tools
         selected_mcps = request.runtime.context.mcps
+
+        if (self._mcp_uid is not None or selected_mcps) and request.runtime.context.uid != self._mcp_uid:
+            raise PermissionError("MCP 中间件身份与当前用户不一致")
 
         enabled_tools = []
 

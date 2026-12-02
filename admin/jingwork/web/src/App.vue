@@ -1,13 +1,11 @@
 <script setup>
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
-import { useAgentStore } from '@/stores/agent'
 import { useUserStore } from '@/stores/user'
 import { useThemeStore } from '@/stores/theme'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { iamApi } from '@/apis/iam_api'
 
-const agentStore = useAgentStore()
 const userStore = useUserStore()
 const themeStore = useThemeStore()
 
@@ -36,13 +34,10 @@ async function checkSession() {
   }
 }
 
-onMounted(async () => {
+onMounted(() => {
   window.addEventListener('focus', checkSession)
   document.addEventListener('visibilitychange', checkSession)
   sessionTimer = window.setInterval(checkSession, 30000)
-  if (userStore.isLoggedIn) {
-    await agentStore.initialize()
-  }
 })
 onUnmounted(() => {
   window.clearInterval(sessionTimer)

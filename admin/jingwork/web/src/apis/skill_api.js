@@ -5,12 +5,10 @@ const USER_BASE_URL = '/api/skills'
 
 export const listSkillSubmissions = () => apiAdminGet('/api/system/skill-submissions')
 
+export const getSkillSubmission = (id) => apiAdminGet(`/api/system/skill-submissions/${encodeURIComponent(id)}`)
+
 export const reviewSkillSubmission = (id, status, comment) => apiAdminPost(
   `/api/system/skill-submissions/${encodeURIComponent(id)}/review`, { status, comment }
-)
-
-export const scanSkillSubmission = (id) => apiAdminPost(
-  `/api/system/skill-submissions/${encodeURIComponent(id)}/scan`
 )
 
 export const listSkills = async () => {
@@ -96,6 +94,10 @@ export const updateSkillFile = async (slug, payload) => {
   return apiPut(`${BASE_URL}/${encodeURIComponent(slug)}/file`, payload)
 }
 
+export const updateSkillLabels = (slug, payload) => {
+  return apiPut(`${BASE_URL}/${encodeURIComponent(slug)}/labels`, payload)
+}
+
 export const updateSkillDependencies = async (slug, payload) => {
   return apiPut(`${BASE_URL}/${encodeURIComponent(slug)}/dependencies`, payload)
 }
@@ -150,6 +152,7 @@ export const skillApi = {
   createSkillFile,
   updateSkillFile,
   updateSkillDependencies,
+  updateSkillLabels,
   updateSkillShareConfig,
   updateSkillEnabled,
   deleteSkillFile,

@@ -29,7 +29,7 @@ def test_normalize_payload_accepts_enabled_chat_model():
 
     assert payload["provider_id"] == "openrouter-local"
     assert payload["provider_type"] == "openai"
-    assert "models_endpoint" not in payload
+    assert payload["models_endpoint"] == "/models"
     assert "embedding_models_endpoint" not in payload
     assert payload["enabled_models"][0]["display_name"] == "anthropic/claude-sonnet-4.5"
     assert payload["enabled_models"][0]["source"] == "remote"
@@ -107,6 +107,7 @@ async def test_create_provider_config_rejects_uid_header_without_signature_secre
 @pytest.mark.asyncio
 async def test_create_provider_config_rejects_gemini_uid_header(monkeypatch):
     """创建 Gemini provider 时不接受无法生效的 UID 请求头选项。"""
+
     async def missing_provider(db, provider_id):
         del db, provider_id
         return None
@@ -138,7 +139,7 @@ async def test_update_provider_config_checks_effective_uid_header_flag(monkeypat
 
     async def existing_provider(db, provider_id):
         del db, provider_id
-        return SimpleNamespace(include_user_uid=True, provider_type="openai", enabled_models=[])
+        return SimpleNamespace(include_user_uid=True, provider_type="openai", enabled_models=[], extra_json={})
 
     async def fail_write(*args, **kwargs):
         pytest.fail("不应在签名密钥缺失时写入 provider")
@@ -153,9 +154,10 @@ async def test_update_provider_config_checks_effective_uid_header_flag(monkeypat
 @pytest.mark.asyncio
 async def test_update_provider_config_rejects_gemini_when_uid_header_is_enabled(monkeypatch):
     """把已启用 UID 头的供应商改成 Gemini 时拒绝保存无效组合。"""
+
     async def existing_provider(db, provider_id):
         del db, provider_id
-        return SimpleNamespace(include_user_uid=True, provider_type="openai", enabled_models=[])
+        return SimpleNamespace(include_user_uid=True, provider_type="openai", enabled_models=[], extra_json={})
 
     async def fail_write(*args, **kwargs):
         pytest.fail("切换到 Gemini 后不应保留不生效的 UID 头设置")
@@ -179,7 +181,7 @@ async def test_provider_uid_header_save_passes_when_signature_secret_present(mon
 
     async def existing_provider(db, provider_id):
         del db, provider_id
-        return SimpleNamespace(include_user_uid=True, provider_type="openai", enabled_models=[])
+        return SimpleNamespace(include_user_uid=True, provider_type="openai", enabled_models=[], extra_json={})
 
     async def fake_create_model_provider(db, payload):
         del db
@@ -286,6 +288,7 @@ def test_request_body_overrides_require_openai_chat_model(provider_type, model_t
 @pytest.mark.asyncio
 async def test_update_provider_config_rejects_provider_type_change_with_existing_overrides(monkeypatch):
     provider = SimpleNamespace(
+        extra_json={},
         provider_id="openai-local",
         provider_type="openai",
         capabilities=["chat"],
@@ -397,6 +400,7 @@ async def test_fetch_remote_models_loads_embedding_only_when_capability_enabled(
     monkeypatch.setattr("yuxi.models.providers.service._fetch_models_from_endpoint", fake_fetch)
 
     class Provider:
+        extra_json = {}
         base_url = "https://example.com/v1"
         api_key = None
         api_key_env = None
@@ -457,7 +461,7 @@ def test_check_credential_status(monkeypatch, is_enabled, api_key, api_key_env, 
     elif api_key_env == "MISSING_KEY":
         monkeypatch.delenv(api_key_env, raising=False)
 
-    provider = SimpleNamespace(is_enabled=is_enabled, api_key=api_key, api_key_env=api_key_env)
+    provider = SimpleNamespace(is_enabled=is_enabled, api_key=api_key, api_key_env=api_key_env, extra_json={})
 
     assert check_credential_status(provider) == expected
 

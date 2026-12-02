@@ -42,6 +42,9 @@ class ModelInfo:
     # provider 级 extra_json，不是 OpenAI chat 的 extra_body。
     extra: dict[str, Any] = field(default_factory=dict)
     request_body_overrides: dict[str, Any] = field(default_factory=dict)
+    request_parameters: dict[str, Any] = field(default_factory=dict)
+    max_output_tokens: int | None = None
+    reasoning_efforts: dict[str, str | None] | bool | None = None
     # 开启后聊天模型请求注入带 HMAC 签名的 x-yuxi-uid 头，供外部网关按用户计量。
     include_user_uid: bool = False
 
@@ -65,6 +68,9 @@ class ModelInfo:
             "headers": self.headers,
             "extra": self.extra,
             "request_body_overrides": self.request_body_overrides,
+            "request_parameters": self.request_parameters,
+            "max_output_tokens": self.max_output_tokens,
+            "reasoning_efforts": self.reasoning_efforts,
             "include_user_uid": self.include_user_uid,
             "dimension": self.dimension,
             "batch_size": self.batch_size,
@@ -83,6 +89,9 @@ class ModelInfo:
             headers=data.get("headers", {}),
             extra=data.get("extra", {}),
             request_body_overrides=data.get("request_body_overrides", {}),
+            request_parameters=data.get("request_parameters", {}),
+            max_output_tokens=data.get("max_output_tokens"),
+            reasoning_efforts=data.get("reasoning_efforts"),
             include_user_uid=bool(data.get("include_user_uid", False)),
             dimension=data.get("dimension"),
             batch_size=data.get("batch_size", 40),
@@ -162,12 +171,17 @@ class ModelCache:
                     model_id=model["id"],
                     model_type=model_type,
                     display_name=model.get("display_name", model["id"]),
-                    api_key=api_key or "",
+                    api_key=""
+                    if model_type == "chat" and (provider.extra_json or {}).get("chat_api_key_source") == "user_default"
+                    else api_key or "",
                     base_url=base_url,
                     provider_type=provider.provider_type,
                     headers=dict(provider.headers_json or {}),
                     extra=dict(provider.extra_json or {}),
                     request_body_overrides=dict(model.get("request_body_overrides") or {}),
+                    request_parameters=dict(model.get("request_parameters") or {}),
+                    max_output_tokens=model.get("max_completion_tokens"),
+                    reasoning_efforts=model.get("reasoning_efforts"),
                     include_user_uid=bool(provider.include_user_uid),
                     dimension=model.get("dimension"),
                     batch_size=model.get("batch_size", 40),

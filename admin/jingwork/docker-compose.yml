@@ -12,6 +12,10 @@ x-api-worker-env: &api-worker-env
   NEO4J_PASSWORD: ${NEO4J_PASSWORD:-0123456789}
   MILVUS_URI: ${MILVUS_URI:-http://milvus:19530}
   MILVUS_TOKEN: ${MILVUS_TOKEN:-}
+  MILVUS_DB: ${MILVUS_DB:?Set MILVUS_DB to the dedicated JingWork database}
+  MILVUS_COLLECTION_PREFIX: ${MILVUS_COLLECTION_PREFIX:?Set MILVUS_COLLECTION_PREFIX}
+  NEO4J_LABEL_PREFIX: ${NEO4J_LABEL_PREFIX:?Set NEO4J_LABEL_PREFIX}
+  MINIO_BUCKET_PREFIX: ${MINIO_BUCKET_PREFIX:?Set MINIO_BUCKET_PREFIX}
   MINIO_URI: ${MINIO_URI:-http://minio:9000}
   # 文档解析
   MINERU_API_URI: ${MINERU_API_URI:-http://mineru-api:30001}
@@ -298,6 +302,8 @@ services:
       - app-network
     environment:
       - NODE_ENV=development
+      - MINIO_BUCKET_PREFIX=${MINIO_BUCKET_PREFIX:?Set MINIO_BUCKET_PREFIX}
+      - MINIO_PUBLIC_BUCKET=${MINIO_PUBLIC_BUCKET:-${MINIO_BUCKET_PREFIX:?Set MINIO_BUCKET_PREFIX}-public}
       - VITE_API_URL=http://api:5050
     command: pnpm run server
     restart: unless-stopped

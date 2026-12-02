@@ -96,7 +96,7 @@ class ConversationShareService:
 <meta name="robots" content="noindex,nofollow">
 <title>"""
             + title
-            + """ · Jing Work</title><style>
+            + """ · 小竞同学</title><style>
 body{margin:0;background:#f6f8fc;color:#263047;font:16px/1.8 system-ui,sans-serif}
 main{max-width:840px;margin:auto;padding:40px 20px}
 header{color:#6855d8;font-weight:600}
@@ -111,7 +111,7 @@ section{background:white;border:1px solid #e5e9f1;border-radius:16px;padding:24p
 .content a{color:#6855d8}
 .content h2{font-size:22px}
 .content p:last-child{margin-bottom:0}
-footer{font-size:13px;color:#778096}</style></head><body><main><header>竞网蓝鲸 · Jing Work</header><h1>"""
+footer{font-size:13px;color:#778096}</style></head><body><main><header>小竞同学</header><h1>"""
             + title
             + """</h1><p>作者主动分享的对话快照</p>"""
             + "".join(parts)

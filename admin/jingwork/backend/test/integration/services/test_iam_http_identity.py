@@ -55,6 +55,7 @@ async def environment(monkeypatch):
         client_id="work",
         client_secret="test-secret",
         service_key="test-key",
+        knowledge_authorization="fixture-mcp",
         tenant_id="11111111-1111-4111-8111-111111111111",
         tenant_code="example",
         subsystem_code="1014",
@@ -80,6 +81,10 @@ async def environment(monkeypatch):
             return dict(context, active=active["value"])
         if path.startswith("/access/"):
             return admission
+        if path == "/user-keys/default/read":
+            assert kwargs["json_body"] == {"user_id": context["user_id"]}
+            return {"user_id": context["user_id"], "tenant_id": config.tenant_id,
+                    "key": "aimkey_" + "a" * 64, "is_default": True}
         return {"items": [], "meta": {"page": 1, "size": 20, "total": 0}}
 
     monkeypatch.setattr(iam, "get_async_redis_client", AsyncMock(return_value=redis))
@@ -146,6 +151,43 @@ async def sign_in(environment):
     assert sid
     environment.keys.append("iam:session:" + sid)
     return sid
+
+
+async def test_default_key_is_bound_to_active_device_login_and_never_cached(environment):
+    import hashlib
+
+    response = await environment.client.post("/work/api/auth/iam/default-key")
+    assert response.status_code in (401, 403)
+    await sign_in(environment)
+    response = await environment.client.post(
+        "/work/api/auth/iam/default-key", headers={"Origin": "https://app.example"}
+    )
+    assert response.status_code == 403
+    assert "fixture-mcp" not in response.text
+    attempt = (await environment.client.post("/work/api/auth/cli/sessions", json={"key_name": "Key test"})).json()
+    approval = await environment.client.post(
+        "/work/api/auth/cli/sessions/" + attempt["user_code"] + "/approve",
+        headers={"Origin": "https://app.example"},
+    )
+    assert approval.status_code == 200
+    environment.keys.append("iam:device-grant:" + hashlib.sha256(attempt["device_code"].encode()).hexdigest())
+    grant = await environment.client.post(
+        "/work/api/auth/cli/sessions/token", json={"device_code": attempt["device_code"]}
+    )
+    assert grant.status_code == 200
+    secret = grant.json()["secret"]
+    environment.keys.append("iam:device-key:" + hashlib.sha256(secret.encode()).hexdigest())
+    headers = {"Authorization": "Bearer " + secret}
+    response = await environment.client.post(
+        "/work/api/auth/iam/default-key", json={"user_id": str(uuid.uuid4())}, headers=headers
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"key": "aimkey_" + "a" * 64, "authorization": "fixture-mcp"}
+    environment.active["value"] = False
+    response = await environment.client.post("/work/api/auth/iam/default-key", headers=headers)
+    assert response.status_code == 401
+    assert "aimkey_" not in response.text
 
 
 async def test_cookie_login_role_changes_and_revocation(environment):

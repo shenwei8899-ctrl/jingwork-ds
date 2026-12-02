@@ -185,11 +185,11 @@ onMounted(() => { if (user.isAdmin) void load() })
         </div><a-button :loading="saving" @click="connect">验证并连接</a-button></a-form>
         <template v-if="relay.connected"><h3>成员绑定</h3><a-button @click="remoteMembers">读取中转站成员</a-button>
           <div class="grid">
-            <a-form-item label="Jing Work 成员"><a-select v-model:value="bind.uid" :options="data.members.map(member => ({value: member.uid, label: member.username}))" /></a-form-item>
+            <a-form-item label="小竞同学成员"><a-select v-model:value="bind.uid" :options="data.members.map(member => ({value: member.uid, label: member.username}))" /></a-form-item>
             <a-form-item label="中转站成员"><a-select v-model:value="bind.relay_user_id" :options="remoteUsers.map(member => ({ value: member.id, label: member.username || member.email }))" @change="keyOptions" /></a-form-item>
             <a-form-item label="成员专属 API Key"><a-select v-model:value="bind.relay_key_id" :options="remoteKeys.map(key => ({value: key.id, label: key.name}))" /></a-form-item>
           </div><a-button :disabled="!bind.uid || !bind.relay_user_id || !bind.relay_key_id" :loading="saving" @click="bindMember">确认绑定</a-button>
-          <a-form-item label="启用的 OpenAI 兼容模型 ID（逗号分隔，按当前 Jing Work 成员权限验证）"><a-input v-model:value="relayModelIds" placeholder="填写中转站实际模型 ID" /></a-form-item>
+          <a-form-item label="启用的 OpenAI 兼容模型 ID（逗号分隔，按当前小竞同学成员权限验证）"><a-input v-model:value="relayModelIds" placeholder="填写中转站实际模型 ID" /></a-form-item>
           <a-button :disabled="!bind.uid || !relayModelIds.trim()" :loading="saving" @click="registerRelayModels">验证并加入模型目录</a-button>
         </template>
       </section>

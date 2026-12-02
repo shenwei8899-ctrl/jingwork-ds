@@ -3,7 +3,7 @@
     <section class="cli-auth-panel" aria-labelledby="authorization-title">
       <header class="brand">
         <img :src="appPath('/jingwork-logo.png')" alt="" width="40" height="40" />
-        <span>JingWork</span>
+        <span>小竞同学</span>
       </header>
       <h1 id="authorization-title">{{ approved ? '登录已确认' : '确认设备登录' }}</h1>
       <p class="intro">{{ approved ? '设备已获授权，可以返回客户端继续工作' : '请确认这是你本人发起的设备登录' }}</p>
@@ -11,7 +11,7 @@
       <a-spin v-if="loading" class="loading" tip="正在读取设备授权…" />
       <template v-else>
         <a-alert v-if="errorMessage" class="authorization-error" type="error" :message="errorMessage" show-icon />
-        <a-result v-if="approved" status="success" title="授权成功" sub-title="可以关闭此页面并返回 JingWork" />
+        <a-result v-if="approved" status="success" title="授权成功" sub-title="可以关闭此页面并返回小竞同学" />
         <div v-else-if="session" class="session-summary">
           <dl>
             <div><dt>应用名称</dt><dd>{{ applicationName }}</dd></div>
@@ -20,7 +20,7 @@
           </dl>
           <p v-if="canApprove" class="security-note">确认后，此设备将使用你的企业账号。统一登录退出或失效后，设备授权同步失效。</p>
           <a-button v-if="canApprove" class="authorize-button" type="primary" size="large" :loading="approving" @click="approveSession">
-            确认登录 JingWork
+            确认登录小竞同学
           </a-button>
         </div>
         <a-button v-else class="retry-button" @click="loadSession">重新读取</a-button>
@@ -43,7 +43,7 @@ const errorMessage = ref('')
 const session = ref(null)
 const applicationName = computed(() => {
   const name = session.value?.key_name
-  return !name || name === 'DeepSeek Harness' ? 'JingWork' : name
+  return !name || ['DeepSeek Harness', 'JingWork', 'Jing Work', 'Jingwork'].includes(name) ? '小竞同学' : name
 })
 const statusLabel = computed(() => approved.value ? '已授权' : '等待确认')
 const expiryLabel = computed(() => {

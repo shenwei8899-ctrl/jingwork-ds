@@ -61,7 +61,8 @@
 }
 .download-product-visual {
   position: relative;
-  height: 208px;
+  height: auto;
+  aspect-ratio: 3 / 2;
   flex-shrink: 0;
   overflow: hidden;
   background:
@@ -69,16 +70,17 @@
     linear-gradient(130deg, #cbe9ff, #cad5ff);
 }
 .download-client-visual {
-  padding: 24px 24px 0;
+  padding: 16px;
 }
 .download-client-visual > img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: contain;
   border: 1px solid #ffffffbd;
   border-radius: 9px;
 }
-.download-product-visual::after {
+.download-web-visual::after {
   position: absolute;
   inset: auto 0 0;
   height: 80px;
@@ -246,6 +248,7 @@ a.download-platform-row:hover {
   font-size: 12px;
   line-height: 1.5;
   color: var(--jing-muted);
+  overflow-wrap: anywhere;
 }
 .download-unavailable {
   flex-shrink: 0;
@@ -280,15 +283,14 @@ a.download-platform-row:hover {
 .download-team-visual {
   position: relative;
   overflow: hidden;
-  padding: 24px 0 0 24px;
+  padding: 16px;
   background: linear-gradient(135deg, #bceaf9, #d2daff);
 }
 .download-team-visual > img {
   display: block;
-  width: 620px;
-  max-width: none;
+  width: 100%;
   height: auto;
-  border-radius: 10px 0 0;
+  border-radius: 10px;
 }
 .download-team-content {
   padding: 28px;
@@ -482,11 +484,8 @@ a.download-platform-row:hover {
     margin-top: 14px;
     font-size: 14px;
   }
-  .download-product-visual {
-    height: 154px;
-  }
   .download-client-visual {
-    padding: 20px 16px 0;
+    padding: 12px;
   }
   .download-web-visual > img {
     width: 130px;
@@ -519,9 +518,6 @@ a.download-platform-row:hover {
   }
   .download-team {
     grid-template-columns: 1fr;
-  }
-  .download-team-visual {
-    height: 190px;
   }
   .download-team-visual > img {
     width: 100%;

@@ -594,7 +594,7 @@ def test_anthropic_model_without_uid_switch_sends_no_extra_headers(monkeypatch):
     assert "extra_headers" not in model._get_request_payload([HumanMessage(content="hi")])
 
 
-def test_load_chat_model_merges_request_body_overrides_into_extra_body(monkeypatch):
+def test_load_chat_model_preserves_extensions_and_explicit_standard_parameters(monkeypatch):
     captured_body = {}
 
     monkeypatch.setattr(
@@ -648,7 +648,7 @@ def test_load_chat_model_merges_request_body_overrides_into_extra_body(monkeypat
     assert captured_body["temperature"] == 0.1
     assert captured_body["caller_only"] is True
     assert captured_body["enable_thinking"] is False
-    assert captured_body["reasoning_effort"] == "high"
+    assert captured_body["reasoning_effort"] == "low"
     assert captured_body["thinking_budget"] == 1024
 
 

@@ -225,7 +225,7 @@ async def test_detect_data_inconsistencies_stays_in_milvus_executor(monkeypatch)
     class FakeCollection:
         def __init__(self, name: str, using: str):
             assert using == "test-alias"
-            self.num_entities = 4 if name == "kb_managed" else 2
+            self.num_entities = 4 if name == "jingwork_kb_managed" else 2
             self.description = f"collection:{name}"
 
     class FakeRepository:
@@ -233,14 +233,18 @@ async def test_detect_data_inconsistencies_stays_in_milvus_executor(monkeypatch)
             assert kb_id == "kb_managed"
             return {"file_count": 0}
 
-    monkeypatch.setattr(milvus_module.utility, "list_collections", lambda using: ["kb_managed", "kb_orphan"])
-    monkeypatch.setattr(milvus_module.utility, "has_collection", lambda name, using: name == "kb_managed")
+    monkeypatch.setattr(
+        milvus_module.utility,
+        "list_collections",
+        lambda using: ["jingwork_kb_managed", "jingwork_kb_orphan", "other_kb_orphan", "jingwork_kb_managed_entity"],
+    )
+    monkeypatch.setattr(milvus_module.utility, "has_collection", lambda name, using: name == "jingwork_kb_managed")
     monkeypatch.setattr(milvus_module, "Collection", FakeCollection)
     monkeypatch.setattr(milvus_module, "KnowledgeFileRepository", FakeRepository)
 
     result = await kb.detect_data_inconsistencies({"kb_managed"}, {"kb_managed"})
 
-    assert [item["collection_name"] for item in result["missing_collections"]] == ["kb_orphan"]
+    assert [item["collection_name"] for item in result["missing_collections"]] == ["jingwork_kb_orphan"]
     assert result["missing_files"] == [
         {
             "kb_id": "kb_managed",
@@ -575,15 +579,14 @@ async def test_milvus_chunk_delete_is_offloaded_from_event_loop():
 
     class FakeCollection:
         def query(self, **_kwargs):
-            call_threads.append(threading.get_ident())
-            return [{"id": "chunk-1"}]
+            raise AssertionError("不得用最终一致查询结果跳过删除")
 
         def delete(self, _expr):
             call_threads.append(threading.get_ident())
 
     await kb._delete_file_chunks_from_milvus(FakeCollection(), "file-1")
 
-    assert len(call_threads) == 2
+    assert len(call_threads) == 1
     assert all(thread_id != event_loop_thread for thread_id in call_threads)
 
 

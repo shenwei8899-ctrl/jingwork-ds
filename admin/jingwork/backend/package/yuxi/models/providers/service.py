@@ -5,11 +5,13 @@ import json
 import os
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from yuxi.models.providers.builtin import BUILTIN_PROVIDERS
+from yuxi.models.openai_compat import normalize_openai_parameters
 from yuxi.models.providers.cache import USER_UID_SIGNATURE_SECRET_ENV
 from yuxi.models.providers.repository import (
     create_model_provider,
@@ -22,6 +24,7 @@ from yuxi.storage.postgres.models_business import ModelProvider
 
 VALID_MODEL_TYPES = {"chat", "embedding", "rerank"}
 VALID_MODEL_SOURCES = {"manual", "remote"}
+REASONING_LEVELS = {"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 VALID_PROVIDER_TYPES = {"openai", "anthropic", "gemini", "openrouter"}
 OPENAI_COMPATIBLE_REQUEST_BODY_PROVIDER_TYPES = {"openai", "openrouter"}
 ALLOWED_EXTRA_BODY_FIELDS = {
@@ -30,6 +33,8 @@ ALLOWED_EXTRA_BODY_FIELDS = {
     "reasoning_effort",
     "thinking",
     "thinking_budget",
+    "thinking_token_budget",
+    "chat_template_kwargs",
 }
 _PROVIDER_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$")
 
@@ -75,6 +80,45 @@ def _normalize_model_item(model: dict[str, Any]) -> dict[str, Any]:
     normalized["source"] = source
     normalized["display_name"] = str(model.get("display_name") or model.get("name") or model_id)
     normalized["extra"] = _normalize_dict(model.get("extra"))
+    for field in ("context_length", "max_completion_tokens"):
+        value = model.get(field)
+        if value is not None and (type(value) is not int or value <= 0 or value > 9007199254740991):
+            raise ValueError(f"模型 {model_id} 的 {field} 必须为正整数")
+    if (
+        model.get("context_length")
+        and model.get("max_completion_tokens")
+        and model["max_completion_tokens"] > model["context_length"]
+    ):
+        raise ValueError("最大输出 Token 数不能大于上下文窗口")
+    if "input_modalities" in model:
+        modalities = model["input_modalities"]
+        if (
+            not isinstance(modalities, list)
+            or not modalities
+            or any(not isinstance(item, str) or item not in {"text", "image"} for item in modalities)
+        ):
+            raise ValueError("输入类型必须至少选择文本或图片中的一种")
+        normalized["input_modalities"] = list(dict.fromkeys(modalities))
+    if "reasoning_efforts" in model:
+        efforts = model["reasoning_efforts"]
+        if efforts is not False:
+            if not isinstance(efforts, dict) or not efforts or set(efforts) - REASONING_LEVELS:
+                raise ValueError("推理等级必须为 false 或包含有效档位的映射")
+            if not set(efforts) - {"off"}:
+                raise ValueError("推理等级至少需要一个非 off 档位")
+            if any(
+                not isinstance(value, str) or not value.strip()
+                for key, value in efforts.items()
+                if not (key == "off" and value is None)
+            ):
+                raise ValueError("推理等级的 API 参数值必须为非空字符串；off 可为 null 表示省略参数")
+            normalized["reasoning_efforts"] = {
+                key: value.strip() if isinstance(value, str) else value for key, value in efforts.items()
+            }
+    if "request_parameters" in model:
+        if not isinstance(model["request_parameters"], dict):
+            raise ValueError("标准请求参数必须为 JSON 对象")
+        normalized["request_parameters"] = normalize_openai_parameters(model["request_parameters"])
     if "request_body_overrides" in model:
         overrides = model.get("request_body_overrides")
         if not isinstance(overrides, dict):
@@ -92,12 +136,30 @@ def _normalize_model_item(model: dict[str, Any]) -> dict[str, Any]:
                 f"{', '.join(unsupported_fields)}；允许字段: {allowed_fields}"
             )
 
+        budget = overrides.get("thinking_token_budget")
+        if budget is not None and (type(budget) is not int or budget < -1):
+            raise ValueError("thinking_token_budget 必须为 -1、0 或正整数")
+        if "chat_template_kwargs" in overrides:
+            template = overrides["chat_template_kwargs"]
+            if not isinstance(template, dict) or (
+                "enable_thinking" in template and not isinstance(template["enable_thinking"], bool)
+            ):
+                raise ValueError("chat_template_kwargs 必须为对象，其中 enable_thinking 必须为布尔值")
+        if set(overrides) & set(normalized.get("request_parameters") or {}):
+            raise ValueError("标准请求参数与服务扩展参数不能重复设置同一字段")
+
         try:
             json.dumps(overrides, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"模型 {model_id} 的 request_body_overrides 只能包含合法 JSON 值") from exc
 
         normalized["request_body_overrides"] = dict(overrides)
+
+    if "reasoning_efforts" in normalized and any(
+        "reasoning_effort" in (normalized.get(field) or {})
+        for field in ("request_parameters", "request_body_overrides")
+    ):
+        raise ValueError("配置推理档位后，请移除标准或扩展参数中的固定 reasoning_effort，避免覆盖所选档位")
 
     if model_type == "embedding":
         dimension = model.get("dimension")
@@ -137,7 +199,7 @@ def _validate_request_body_overrides_scope(
 ) -> None:
     """校验请求体覆盖仅用于 OpenAI 兼容供应商的 chat 模型。"""
     for model in enabled_models or []:
-        overrides = model.get("request_body_overrides") or {}
+        overrides = model.get("request_body_overrides") or model.get("request_parameters") or {}
         if not overrides:
             continue
         model_id = model.get("id") or ""
@@ -184,7 +246,7 @@ def _normalize_payload(data: dict[str, Any], *, partial: bool = False) -> dict[s
         base_url = str(payload.get("base_url") or "").strip()
         if not base_url:
             raise ValueError("base_url 不能为空")
-        payload["base_url"] = base_url
+        payload["base_url"] = normalize_provider_base_url(base_url)
 
     for endpoint_field in (
         "models_endpoint",
@@ -201,6 +263,9 @@ def _normalize_payload(data: dict[str, Any], *, partial: bool = False) -> dict[s
     elif provider_type is not None:
         if provider_type not in VALID_PROVIDER_TYPES:
             raise ValueError(f"provider_type 必须是 {', '.join(sorted(VALID_PROVIDER_TYPES))} 之一")
+
+    if not partial and payload.get("provider_type") in OPENAI_COMPATIBLE_REQUEST_BODY_PROVIDER_TYPES:
+        payload.setdefault("models_endpoint", "/models")
 
     # partial 模式下仅规范化传入值，非 partial 补全默认值
     for field, default in _FIELD_DEFAULTS.items():
@@ -219,9 +284,38 @@ def _normalize_payload(data: dict[str, Any], *, partial: bool = False) -> dict[s
             _validate_models_capabilities(payload.get("enabled_models"), capabilities_set)
 
     if not partial:
+        _validate_chat_api_key_source(payload["extra_json"], payload["provider_type"])
         _validate_request_body_overrides_scope(payload.get("enabled_models"), payload.get("provider_type"))
 
     return payload
+
+
+def normalize_provider_base_url(value: str) -> str:
+    """规范化 API 基础地址，完整对话地址、内嵌凭据与查询参数须显式纠正。"""
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Base URL 必须为 HTTP(S) API 基础地址，不能包含凭据、查询参数或片段")
+    if parsed.path.rstrip("/").endswith(("/chat/completions", "/responses")):
+        raise ValueError(
+            "Base URL 请填写 API 前缀（例如 https://api.example.com/v1），不要包含 /chat/completions 或 /responses"
+        )
+    return value.rstrip("/")
+
+
+async def probe_provider_config(data: dict[str, Any], *, uid: str | None = None) -> list[dict[str, Any]]:
+    """只读验证草稿的标准 Models 端点，不保存配置或自动启用模型。"""
+    payload = _normalize_payload(data)
+    provider = ModelProvider(**payload)
+    if (provider.extra_json or {}).get("chat_api_key_source") != "user_default" and not resolve_api_key(provider):
+        raise ValueError("请填写 API Key，或配置可用的 API Key 环境变量")
+    return await fetch_remote_models(provider, uid=uid)
 
 
 def resolve_api_key(provider: ModelProvider) -> str | None:
@@ -236,6 +330,8 @@ def resolve_api_key(provider: ModelProvider) -> str | None:
 def check_credential_status(provider: ModelProvider) -> str:
     """检查 provider 的凭证配置状态。仅对启用的 provider 做校验。"""
     if not provider.is_enabled:
+        return "ok"
+    if (provider.extra_json or {}).get("chat_api_key_source") == "user_default":
         return "ok"
     if provider.api_key:
         return "ok"
@@ -271,7 +367,9 @@ def _normalize_remote_model(raw_model: dict[str, Any], model_type: str = "chat")
         "type": normalized_type,
         "display_name": raw_model.get("name") or model_id,
         "description": raw_model.get("description"),
-        "context_length": raw_model.get("context_length") or top_provider.get("context_length"),
+        "context_length": raw_model.get("context_length")
+        or raw_model.get("max_model_len")
+        or top_provider.get("context_length"),
         "max_completion_tokens": top_provider.get("max_completion_tokens"),
         "input_modalities": architecture.get("input_modalities") or [],
         "output_modalities": architecture.get("output_modalities") or [],
@@ -338,6 +436,15 @@ def _validate_user_uid_header(provider_type: str, include_user_uid: bool) -> Non
         )
 
 
+def _validate_chat_api_key_source(extra: dict, provider_type: str) -> None:
+    """默认用户 Key 只用于显式配置的 OpenAI 兼容聊天调用。"""
+    source = extra.get("chat_api_key_source", "provider")
+    if source not in ("provider", "user_default"):
+        raise ValueError("聊天 API Key 来源必须为 provider 或 user_default")
+    if source == "user_default" and provider_type not in OPENAI_COMPATIBLE_REQUEST_BODY_PROVIDER_TYPES:
+        raise ValueError("用户默认 Key 仅支持 OpenAI 兼容聊天供应商")
+
+
 async def create_provider_config(db: AsyncSession, data: dict[str, Any], username: str) -> ModelProvider:
     """创建独立模型供应商配置。"""
     payload = _normalize_payload(data)
@@ -373,6 +480,9 @@ async def update_provider_config(
     _validate_user_uid_header(
         payload.get("provider_type", provider.provider_type),
         payload.get("include_user_uid", provider.include_user_uid),
+    )
+    _validate_chat_api_key_source(
+        payload.get("extra_json", provider.extra_json or {}), payload.get("provider_type", provider.provider_type)
     )
     payload["updated_by"] = username
     return await update_model_provider(db, provider, payload)
@@ -415,7 +525,7 @@ async def _fetch_models_from_endpoint(
     return models
 
 
-async def fetch_remote_models(provider: ModelProvider) -> list[dict[str, Any]]:
+async def fetch_remote_models(provider: ModelProvider, *, uid: str | None = None) -> list[dict[str, Any]]:
     """按 provider 配置实时拉取远端模型列表，不落库。
 
     Chat 模型默认走 /models；embedding 只有 provider 声明能力时才走
@@ -425,6 +535,14 @@ async def fetch_remote_models(provider: ModelProvider) -> list[dict[str, Any]]:
     api_key = resolve_api_key(provider)
     if api_key:
         headers.setdefault("Authorization", f"Bearer {api_key}")
+
+    from yuxi.services.model_auth import user_chat_api_key
+
+    user_key = await user_chat_api_key(provider.extra_json or {}, uid)
+    chat_headers = headers
+    if user_key is not None:
+        chat_headers = {name: value for name, value in headers.items() if name.lower() != "authorization"}
+        chat_headers["Authorization"] = f"Bearer {user_key.get_secret_value()}"
 
     capabilities = set(provider.capabilities or [])
     endpoint_specs = [
@@ -440,7 +558,9 @@ async def fetch_remote_models(provider: ModelProvider) -> list[dict[str, Any]]:
     async with httpx.AsyncClient(timeout=40.0) as client:
         results = await asyncio.gather(
             *[
-                _fetch_models_from_endpoint(client, provider, headers, endpoint, model_type)
+                _fetch_models_from_endpoint(
+                    client, provider, chat_headers if model_type == "chat" else headers, endpoint, model_type
+                )
                 for endpoint, model_type in endpoint_specs
             ]
         )
@@ -454,7 +574,7 @@ async def fetch_remote_models(provider: ModelProvider) -> list[dict[str, Any]]:
     return models
 
 
-async def test_model_status_by_spec(spec: str) -> dict:
+async def test_model_status_by_spec(spec: str, *, uid: str | None = None) -> dict:
     """根据 spec 测试模型连接状态。"""
     from yuxi.models.providers.cache import model_cache
 
@@ -488,7 +608,7 @@ async def test_model_status_by_spec(spec: str) -> dict:
 
         from yuxi.models.chat import select_model
 
-        model = select_model(model_spec=spec)
+        model = select_model(model_spec=spec, **({"uid": uid} if uid is not None else {}))
         test_messages = [{"role": "user", "content": "Say 1"}]
         response = await model.call(test_messages, stream=False)
         if response and response.content:

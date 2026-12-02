@@ -159,10 +159,16 @@
               <template
                 v-if="editForm.transport === 'streamable_http' || editForm.transport === 'sse'"
               >
-                <a-form-item label="HTTP 请求头" class="form-item form-item-full">
+                <a-form-item label="X-Linker-Api-Key" class="form-item form-item-full">
+                  <a-input value="使用时自动读取当前用户的默认 Key" disabled />
+                </a-form-item>
+                <a-form-item label="Authorization（管理员配置）" class="form-item form-item-full">
+                  <a-input-password v-model:value="editForm.authorization" placeholder="填写 Bearer Token" />
+                </a-form-item>
+                <a-form-item label="其他 HTTP 请求头" class="form-item form-item-full">
                   <a-textarea
                     v-model:value="editForm.headersText"
-                    placeholder='JSON 格式，如：{"Authorization": "Bearer xxx"}'
+                    placeholder='可选 JSON，如：{"X-Custom-Header": "value"}'
                     :rows="4"
                     class="config-textarea"
                   />
@@ -219,7 +225,7 @@
             </div>
             <div class="info-item" v-if="server.headers && Object.keys(server.headers).length > 0">
               <label>请求头</label>
-              <pre class="code-pre">{{ JSON.stringify(server.headers, null, 2) }}</pre>
+              <pre class="code-pre">{{ JSON.stringify(Object.fromEntries(Object.keys(server.headers).map(name => [name, '••••••'])), null, 2) }}</pre>
             </div>
             <div class="info-item" v-if="server.timeout">
               <label>HTTP 超时</label>
@@ -375,6 +381,7 @@ import {
 } from '@lucide/vue'
 import ExtensionDetailLayout from '@/components/shared/ExtensionDetailLayout.vue'
 import { mcpApi } from '@/apis/mcp_api'
+import { mcpHeaderFields, buildMcpHeaders } from './mcp_headers'
 import { formatFullDateTime } from '@/utils/time'
 
 const route = useRoute()
@@ -410,6 +417,7 @@ const editForm = reactive({
   transport: 'streamable_http',
   url: '',
   headersText: '',
+  authorization: '',
   timeout: null,
   sse_read_timeout: null,
   tags: [],
@@ -433,7 +441,7 @@ const filteredTools = computed(() => {
 })
 
 const goBack = () => {
-  router.push({ path: '/extensions', query: { tab: 'mcp' } })
+  router.push({ path: '/enterprise', query: { page: 'mcp' } })
 }
 
 const formatTime = (timeStr) => formatFullDateTime(timeStr)
@@ -450,7 +458,7 @@ const resetEditForm = (data) => {
     description: data?.description || '',
     transport: data?.requires_migration ? 'streamable_http' : data?.transport || 'streamable_http',
     url: data?.url || '',
-    headersText: data?.headers ? JSON.stringify(data.headers, null, 2) : '',
+    ...mcpHeaderFields(data?.headers),
     timeout: data?.timeout,
     sse_read_timeout: data?.sse_read_timeout,
     tags: data?.tags || [],
@@ -471,14 +479,12 @@ const cancelEdit = () => {
 }
 
 const buildEditPayload = () => {
-  let headers = null
-  if (editForm.headersText.trim()) {
-    try {
-      headers = JSON.parse(editForm.headersText)
-    } catch {
-      message.error('请求头 JSON 格式错误')
-      return null
-    }
+  let headers
+  try {
+    headers = buildMcpHeaders(editForm)
+  } catch (error) {
+    message.error(error.message || '请求头 JSON 格式错误')
+    return null
   }
 
   return {
@@ -540,7 +546,7 @@ const fetchServer = async () => {
       if (result.data?.enabled === false && !result.data?.requires_migration) {
         server.value = null
         message.info('请先添加 MCP 后再查看详情')
-        router.replace({ path: '/extensions', query: { tab: 'mcp' } })
+        router.replace({ path: '/enterprise', query: { page: 'mcp' } })
         return
       }
       server.value = result.data
@@ -662,7 +668,7 @@ const confirmDeleteServer = (srv) => {
         const result = await mcpApi.deleteMcpServer(srv.slug)
         if (result.success) {
           message.success('MCP 删除成功')
-          router.push({ path: '/extensions', query: { tab: 'mcp' } })
+          router.push({ path: '/enterprise', query: { page: 'mcp' } })
         } else {
           message.error(result.message || '删除失败')
         }

@@ -16,10 +16,10 @@ class TestMinIOClientStatFile:
         client._client = MagicMock()
         client._client.stat_object.return_value = mock_stat
 
-        result = client.stat_file("knowledgebases", "db/upload/test.pdf")
+        result = client.stat_file("jingwork-knowledgebases", "db/upload/test.pdf")
         assert result == 1024
         client._client.stat_object.assert_called_once_with(
-            bucket_name="knowledgebases", object_name="db/upload/test.pdf"
+            bucket_name="jingwork-knowledgebases", object_name="db/upload/test.pdf"
         )
 
     def test_stat_file_returns_none_when_not_found(self):
@@ -37,7 +37,7 @@ class TestMinIOClientStatFile:
             resp, "NoSuchKey", "Not found", "resource", "request_id", "host_id"
         )
 
-        result = client.stat_file("knowledgebases", "db/upload/missing.pdf")
+        result = client.stat_file("jingwork-knowledgebases", "db/upload/missing.pdf")
         assert result is None
 
     @pytest.mark.asyncio
@@ -50,7 +50,7 @@ class TestMinIOClientStatFile:
         client._client = MagicMock()
         client._client.stat_object.return_value = mock_stat
 
-        result = await client.astat_file("knowledgebases", "db/upload/test.pdf")
+        result = await client.astat_file("jingwork-knowledgebases", "db/upload/test.pdf")
         assert result == 2048
 
 
@@ -103,7 +103,7 @@ class TestAddFileRecordSizeFallback:
     async def test_add_file_record_fetches_size_from_minio_when_missing(self):
         kb = self._make_test_kb()
 
-        item = "minio://knowledgebases/db1/upload/test_1234567890123.pdf"
+        item = "minio://jingwork-knowledgebases/db1/upload/test_1234567890123.pdf"
         params = {
             "content_type": "file",
             "content_hashes": {item: "abc123"},
@@ -127,7 +127,7 @@ class TestAddFileRecordSizeFallback:
     async def test_add_file_record_keeps_provided_size(self):
         kb = self._make_test_kb()
 
-        item = "minio://knowledgebases/db1/upload/test_1234567890123.pdf"
+        item = "minio://jingwork-knowledgebases/db1/upload/test_1234567890123.pdf"
         params = {
             "content_type": "file",
             "content_hashes": {item: "abc123"},
@@ -151,7 +151,7 @@ class TestAddFileRecordSizeFallback:
     async def test_add_file_record_size_fallback_handles_error_gracefully(self):
         kb = self._make_test_kb()
 
-        item = "minio://knowledgebases/db1/upload/test_1234567890123.pdf"
+        item = "minio://jingwork-knowledgebases/db1/upload/test_1234567890123.pdf"
         params = {
             "content_type": "file",
             "content_hashes": {item: "abc123"},

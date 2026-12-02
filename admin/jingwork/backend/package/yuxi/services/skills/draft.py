@@ -16,6 +16,7 @@ from typing import Any
 
 from yuxi.config import get_runtime_dir
 from yuxi.services.skills.package import copy_skill_snapshot, is_valid_skill_slug
+from yuxi.services.skills.upload import prepare_uploaded_skill_directories
 from yuxi.storage.postgres.models_business import User
 
 SKILL_DRAFT_TTL_SECONDS = 60 * 60
@@ -37,12 +38,6 @@ async def create_uploaded_skill_draft(
     operator: User,
 ) -> dict[str, Any]:
     """解析上传文件并暂存安装草稿。"""
-    normalized_filename = filename.lower()
-    is_zip_upload = normalized_filename.endswith(".zip")
-    is_skill_md_upload = normalized_filename.endswith("skill.md")
-    if not is_zip_upload and not is_skill_md_upload:
-        raise ValueError("仅支持上传 .zip 或 SKILL.md 文件")
-
     draft_dir = get_skill_drafts_root_dir() / str(uuid.uuid4())
     items_dir = draft_dir / "items"
     draft_dir.mkdir(parents=True, exist_ok=False)
@@ -52,22 +47,20 @@ async def create_uploaded_skill_draft(
         with tempfile.TemporaryDirectory(prefix=".skill-prepare-", dir=str(draft_dir)) as temp_root:
             extract_dir = Path(temp_root) / "extract"
             extract_dir.mkdir(parents=True, exist_ok=True)
-            if is_zip_upload:
+            if zipfile.is_zipfile(BytesIO(file_bytes)):
                 with zipfile.ZipFile(BytesIO(file_bytes), "r") as zf:
                     _validate_zip_paths(zf)
                     zf.extractall(extract_dir)
-                skill_md_files = list(extract_dir.rglob("SKILL.md"))
-                if len(skill_md_files) != 1:
-                    raise ValueError("ZIP 必须且只能包含一个技能（检测到一个 SKILL.md）")
-                source_skill_dir = skill_md_files[0].parent
             else:
-                source_skill_dir = extract_dir
-                (source_skill_dir / "SKILL.md").write_bytes(file_bytes)
+                (extract_dir / "SKILL.md").write_bytes(file_bytes)
 
-            item = _stage_skill_draft_item(source_skill_dir=source_skill_dir, draft_items_dir=items_dir)
+            items = [
+                _stage_skill_draft_item(source_skill_dir=directory, draft_items_dir=items_dir)
+                for directory in prepare_uploaded_skill_directories(extract_dir, filename)
+            ]
 
         return _write_skill_draft(
-            draft_dir, operator=operator, source_type="upload", source=filename, items=[item], failures=[]
+            draft_dir, operator=operator, source_type="upload", source=filename, items=items, failures=[]
         )
     except Exception:
         shutil.rmtree(draft_dir, ignore_errors=True)

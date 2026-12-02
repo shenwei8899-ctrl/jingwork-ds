@@ -6,6 +6,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from yuxi.storage.names import neo4j_label_prefix
 from yuxi.utils import logger
 
 from neo4j import GraphDatabase as GD
@@ -16,9 +17,10 @@ _shared_neo4j_connection_lock = threading.Lock()
 
 
 def safe_neo4j_label(value: str) -> str:
+    """校验知识库 ID 并返回本系统专属的知识库标签。"""
     if not _SAFE_NEO4J_LABEL_RE.match(value or ""):
         raise ValueError(f"非法 Neo4j 标签: {value}")
-    return value
+    return f"{neo4j_label_prefix()}_{value}"
 
 
 def neo4j_write(driver, query: Callable) -> Any:

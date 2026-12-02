@@ -49,7 +49,7 @@ const steps = [
   },
   {
     title: '登录账号',
-    description: '使用统一账号登录 JING WORK，开始智能协作',
+    description: '使用统一账号登录小竞同学，开始智能协作',
     action: '查看专家',
     page: 'experts',
     icon: Monitor

@@ -43,7 +43,9 @@ class FakeKnowledgeBase(KnowledgeBase):
 
 
 class FakeMinioClient:
-    KB_BUCKETS = {"parsed": "knowledgebases"}
+    @classmethod
+    def get_kb_bucket(cls, _kind):
+        return "jingwork-knowledgebases"
 
     def __init__(self) -> None:
         self.objects: dict[tuple[str, str], bytes] = {}
@@ -73,7 +75,7 @@ def make_file_record(**overrides) -> SimpleNamespace:
         "kb_id": "db1",
         "filename": "demo.docx",
         "original_filename": None,
-        "path": "minio://knowledgebases/db1/upload/demo.docx",
+        "path": "minio://jingwork-knowledgebases/db1/upload/demo.docx",
         "minio_url": None,
         "file_size": None,
         "is_folder": False,
@@ -100,7 +102,7 @@ def test_office_file_entry_exposes_logical_file_availability(tmp_path) -> None:
         "file_id": "file1",
         "kb_id": "db1",
         "filename": "demo.docx",
-        "path": "minio://knowledgebases/db1/upload/demo.docx",
+        "path": "minio://jingwork-knowledgebases/db1/upload/demo.docx",
         "status": "parsed",
     }
 
@@ -114,7 +116,7 @@ def test_office_file_entry_exposes_logical_file_availability(tmp_path) -> None:
 async def test_read_office_pdf_preview_converts_and_caches_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_file_record(monkeypatch, make_file_record())
     minio_client = FakeMinioClient()
-    minio_client.objects[("knowledgebases", "db1/upload/demo.docx")] = b"office"
+    minio_client.objects[("jingwork-knowledgebases", "db1/upload/demo.docx")] = b"office"
     convert_calls = 0
 
     async def fake_convert(filename: str, content: bytes) -> bytes:
@@ -136,7 +138,7 @@ async def test_read_office_pdf_preview_converts_and_caches_pdf(monkeypatch: pyte
     assert response["content"] == b"%PDF-1.4\nconverted"
     assert response["media_type"] == "application/pdf"
     assert cached_response["content"] == b"%PDF-1.4\nconverted"
-    assert minio_client.objects[("knowledgebases", "db1/preview/file1.pdf")] == b"%PDF-1.4\nconverted"
+    assert minio_client.objects[("jingwork-knowledgebases", "db1/preview/file1.pdf")] == b"%PDF-1.4\nconverted"
     assert convert_calls == 1
 
 
@@ -144,7 +146,7 @@ async def test_read_office_pdf_preview_converts_and_caches_pdf(monkeypatch: pyte
 async def test_non_docx_pptx_office_files_do_not_get_pdf_preview(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_file_record(monkeypatch, make_file_record(filename="demo.xlsx"))
     minio_client = FakeMinioClient()
-    minio_client.objects[("knowledgebases", "db1/upload/demo.docx")] = b"PK\x03\x04excel"
+    minio_client.objects[("jingwork-knowledgebases", "db1/upload/demo.docx")] = b"PK\x03\x04excel"
     monkeypatch.setattr(preview, "get_minio_client", lambda: minio_client)
 
     response = await preview.read_knowledge_file_preview("db1", "file1")
@@ -158,7 +160,7 @@ async def test_read_binary_preview_uses_complete_renderer_result(monkeypatch: py
     stub_file_record(monkeypatch, make_file_record(filename="report.bin", file_size=16))
     minio_client = FakeMinioClient()
     content = b"%PDF-1.4\nreport"
-    minio_client.objects[("knowledgebases", "db1/upload/demo.docx")] = content
+    minio_client.objects[("jingwork-knowledgebases", "db1/upload/demo.docx")] = content
     monkeypatch.setattr(preview, "get_minio_client", lambda: minio_client)
 
     response = await preview.read_knowledge_file_preview("db1", "file1")

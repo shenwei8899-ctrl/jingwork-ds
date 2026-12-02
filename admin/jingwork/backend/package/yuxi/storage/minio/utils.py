@@ -12,7 +12,7 @@ from fastapi import UploadFile
 from PIL import Image, UnidentifiedImageError
 from yuxi.utils.upload_utils import read_upload_with_limit
 
-from .client import aupload_file_to_minio
+from .client import MinIOClient, aupload_file_to_minio
 
 
 def get_file_size(file_path: str) -> int:
@@ -63,4 +63,4 @@ async def upload_image_to_minio(
         raise ValueError("只能上传 PNG、JPEG、WebP 或 GIF 图片") from exc
 
     object_name = f"{object_prefix.strip('/')}/{uuid.uuid4()}.{file_extension}"
-    return await aupload_file_to_minio("public", object_name, file_content)
+    return await aupload_file_to_minio(MinIOClient.get_public_bucket(), object_name, file_content)

@@ -91,6 +91,8 @@ Once the returned `status` is `ready`, open [http://localhost:5173](http://local
 
 When upgrading from v0.7.1 or v0.7.2 to the current version, do not run `docker compose up` directly. Read the [production deployment and upgrade guide](docs/advanced/deployment.md) first, and complete the backup and migration during a maintenance window.
 
+JingWork deployments on shared storage require explicit namespace settings and a coordinated data migration. See [storage isolation and migration](docs/advanced/storage-namespaces.md) before upgrading.
+
 ## Documentation
 
 - [Project overview](https://xerrors.github.io/Yuxi/intro/project-overview): Capabilities, concepts, and system boundaries.

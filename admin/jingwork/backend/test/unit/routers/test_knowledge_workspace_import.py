@@ -26,7 +26,7 @@ async def test_import_workspace_files_uploads_workspace_file_to_minio(monkeypatc
         return []
 
     async def fake_upload(bucket_name: str, file_name: str, data: bytes) -> str:
-        assert bucket_name == knowledge_router.MinIOClient.KB_BUCKETS["documents"]
+        assert bucket_name == knowledge_router.MinIOClient.get_kb_bucket("documents")
         assert file_name.startswith("db_1/upload/note_")
         assert data == b"# workspace note\n"
         return f"http://minio/{bucket_name}/{file_name}"
@@ -58,7 +58,7 @@ async def test_import_workspace_files_uploads_workspace_file_to_minio(monkeypatc
     assert len(result["items"]) == 1
     item = result["items"][0]
     assert item["file_path"].startswith(
-        f"http://minio/{knowledge_router.MinIOClient.KB_BUCKETS['documents']}/db_1/upload/note_"
+        f"http://minio/{knowledge_router.MinIOClient.get_kb_bucket('documents')}/db_1/upload/note_"
     )
     assert item["content_hash"]
     assert item["filename"] == "note.md"

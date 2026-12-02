@@ -42,10 +42,16 @@
         <a-form-item label="MCP URL" required class="form-item">
           <a-input v-model:value="form.url" placeholder="https://example.com/mcp" />
         </a-form-item>
-        <a-form-item label="HTTP 请求头" class="form-item">
+        <a-form-item label="X-Linker-Api-Key" class="form-item form-item-full">
+          <a-input value="使用时自动读取当前用户的默认 Key" disabled />
+        </a-form-item>
+        <a-form-item label="Authorization（管理员配置）" class="form-item form-item-full">
+          <a-input-password v-model:value="form.authorization" placeholder="填写 Bearer Token" />
+        </a-form-item>
+        <a-form-item label="其他 HTTP 请求头" class="form-item">
           <a-textarea
             v-model:value="form.headersText"
-            placeholder='JSON 格式，如：{"Authorization": "Bearer xxx"}'
+            placeholder='可选 JSON，如：{"X-Custom-Header": "value"}'
             :rows="3"
           />
         </a-form-item>
@@ -88,6 +94,7 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { mcpApi } from '@/apis/mcp_api'
+import { mcpHeaderFields, buildMcpHeaders } from './mcp_headers'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -111,6 +118,7 @@ const form = reactive({
   transport: 'streamable_http',
   url: '',
   headersText: '',
+  authorization: '',
   timeout: null,
   sse_read_timeout: null,
   tags: [],
@@ -127,7 +135,7 @@ watch(
         description: props.editData.description || '',
         transport: props.editData.transport || 'streamable_http',
         url: props.editData.url || '',
-        headersText: props.editData.headers ? JSON.stringify(props.editData.headers, null, 2) : '',
+        ...mcpHeaderFields(props.editData.headers),
         timeout: props.editData.timeout,
         sse_read_timeout: props.editData.sse_read_timeout,
         tags: props.editData.tags || [],
@@ -141,6 +149,7 @@ watch(
         transport: 'streamable_http',
         url: '',
         headersText: '',
+        authorization: '',
         timeout: null,
         sse_read_timeout: null,
         tags: [],
@@ -154,15 +163,7 @@ watch(
 const handleFormSubmit = async () => {
   try {
     formLoading.value = true
-    let headers = null
-    if (form.headersText.trim()) {
-      try {
-        headers = JSON.parse(form.headersText)
-      } catch {
-        message.error('请求头 JSON 格式错误')
-        return
-      }
-    }
+    const headers = buildMcpHeaders(form)
     const data = {
       slug: form.slug,
       name: form.name,

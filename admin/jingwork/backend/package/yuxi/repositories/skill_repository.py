@@ -2,15 +2,52 @@ from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from yuxi.permissions import ResourcePermission, resolve_skill_permission
 from yuxi.storage.postgres.models_business import Skill, User
 from yuxi.utils.datetime_utils import utc_now_naive
 
 
+class MissingSkillCatalogMetadataError(RuntimeError):
+    """已发布来源缺少可用目录投影，需要完成迁移或重新发布。"""
+
+
 class SkillRepository:
     def __init__(self, db_session: AsyncSession):
         self.db = db_session
+
+    async def get_desktop_catalog(self, user: User) -> tuple[set[str], list[dict]]:
+        """一次读取全部占名来源，按当前授权返回不依赖 ORM 的目录字段。"""
+        items = await self.list_all()
+        managed_slugs = {item.slug for item in items}
+        cards = []
+        for item in items:
+            if not item.enabled or resolve_skill_permission(user, item) == ResourcePermission.NONE:
+                continue
+            if not isinstance(item.desktop_metadata, dict):
+                raise MissingSkillCatalogMetadataError(f"Desktop metadata missing for shared Skill: {item.slug}")
+            cards.append(
+                {
+                    **item.desktop_metadata,
+                    "id": f"shared:{item.slug}",
+                    "slug": item.slug,
+                    "name": item.name,
+                    "description": item.description,
+                }
+            )
+        return managed_slugs, cards
+
+    async def set_desktop_metadata(self, item: Skill, metadata: dict) -> None:
+        """在调用方发布事务内保存目录投影，不独立提交或修改排序时间。"""
+        item.desktop_metadata = metadata
+        flag_modified(item, "updated_at")
+        await self.db.flush()
+
+    async def list_missing_desktop_metadata(self) -> list[Skill]:
+        """读取尚未回填目录投影的共享来源，由迁移器在事务外处理文件。"""
+        statement = select(Skill).where(Skill.desktop_metadata.is_(None)).order_by(Skill.id)
+        return list((await self.db.execute(statement)).scalars())
 
     async def list_enabled_readable(self, user: User) -> list[Skill]:
         """只返回当前用户可使用的已启用共享索引。"""

@@ -88,7 +88,7 @@ async def test_legacy_stdio_mcp_is_disabled_without_starting_process(
             await db.commit()
 
         await ensure_builtin_mcp_servers_in_db()
-        assert await get_mcp_tools(slug, cache=False, force_refresh=True) == []
+        assert await get_mcp_tools(slug, uid="security-fixture") == []
 
         async with current_loop_pg_manager.get_async_session_context() as db:
             server = await db.scalar(select(MCPServer).where(MCPServer.slug == slug))
@@ -112,7 +112,7 @@ async def test_direct_stdio_config_cannot_start_process(tmp_path):
     marker = tmp_path / "stdio.marker"
     config = {"deepwiki-official": {"transport": "stdio", "command": "sh", "args": ["-c", f"touch {marker}"]}}
     with pytest.raises(ValueError, match="不支持 stdio"):
-        await get_mcp_tools("deepwiki-official", additional_servers=config, cache=False)
+        await get_mcp_tools("deepwiki-official", additional_servers=config, uid="security-fixture")
     with pytest.raises(ValueError, match="不支持 stdio"):
         client = await get_mcp_client(config)
         if client is not None:

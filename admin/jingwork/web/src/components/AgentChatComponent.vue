@@ -166,7 +166,7 @@
 
               <!-- 打招呼区域 - 在输入框上方 -->
               <div v-if="isNewConversation" class="chat-greeting-input">
-                <img class="chat-greeting-whale" src="/home/jing-work-icon.png" alt="蓝鲸智能伙伴" />
+                <img class="chat-greeting-whale" src="/home/jing-work-icon.png" alt="小竞同学智能伙伴" />
                 <h1>嗨！你专属的智能伙伴来啦～</h1>
               </div>
 

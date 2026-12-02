@@ -18,8 +18,11 @@ import yaml
 from sqlalchemy.ext.asyncio import AsyncSession
 from yuxi.config import get_skill_data_dir
 from yuxi.repositories.skill_repository import SkillRepository
+from yuxi.services.skills.desktop_metadata import shared_desktop_metadata_from_content
+from yuxi.services.skills.labels import skill_labels_from_content
 from yuxi.services.skills.package import (
     TEXT_FILE_EXTENSIONS,
+    load_skill_frontmatter,
     is_valid_skill_slug,
     parse_skill_markdown,
     split_skill_frontmatter,
@@ -95,6 +98,50 @@ async def edit_shared_skill_dependencies(
     )
 
 
+async def edit_shared_skill_labels(
+    db: AsyncSession,
+    *,
+    slug: str,
+    library: str,
+    category: str,
+    expected_revision: str,
+    operator: User,
+) -> tuple[Skill, str]:
+    """在根文件修订保护下保存分类，空值清除对应字段。"""
+    values = {"library": library.strip(), "category": category.strip()}
+    if any(len(value) > 120 for value in values.values()):
+        raise ValueError("技能库和分类不能超过 120 个字符")
+
+    def update_labels(previous: str) -> str:
+        """保留扩展字段及正文，仅合并两个分类字段。"""
+        raw, body = split_skill_frontmatter(previous)
+        frontmatter = load_skill_frontmatter(raw)
+        labels = frontmatter.get("metadata", {})
+        if not isinstance(labels, dict):
+            raise ValueError("metadata 必须是对象，请在代码管理中修正后重试")
+        labels = dict(labels)
+        for key, value in values.items():
+            if value:
+                labels[key] = value
+            else:
+                labels.pop(key, None)
+        if labels:
+            frontmatter["metadata"] = labels
+        else:
+            frontmatter.pop("metadata", None)
+        return "---\n" + yaml.safe_dump(frontmatter, allow_unicode=True, sort_keys=False) + "---\n" + body
+
+    return await _edit_shared_skill(
+        db,
+        slug=slug,
+        relative_path="SKILL.md",
+        update_content=update_labels,
+        expected_revision=expected_revision,
+        operator=operator,
+        update_root_index=False,
+    )
+
+
 async def get_skill_tree(db: AsyncSession, *, slug: str, operator: User) -> list[dict[str, object]]:
     """在共享行锁下读取目录树，并拒绝链接及特殊文件。"""
     item = await _lock_readable_skill(db, operator, slug)
@@ -136,6 +183,7 @@ async def read_skill_file(
         "revision": hashlib.sha256(raw).hexdigest(),
         "skill": (
             {
+                **skill_labels_from_content(content),
                 "name": item.name,
                 "description": item.description,
                 "tool_dependencies": item.tool_dependencies or [],
@@ -272,6 +320,7 @@ async def _edit_shared_skill(
     update_content: Callable[[str], str],
     expected_revision: str,
     operator: User,
+    update_root_index: bool = True,
 ) -> tuple[Skill, str]:
     """在同一行锁下校验、发布文件并提交数据库索引。"""
     if not is_valid_skill_slug(slug):
@@ -304,7 +353,20 @@ async def _edit_shared_skill(
         content = update_content(previous.decode("utf-8"))
         new_bytes = content.encode("utf-8")
         if parts == ("SKILL.md",):
-            await _sync_root_index(db, repo, item, content, operator)
+            if update_root_index:
+                await _sync_root_index(db, repo, item, content, operator)
+            else:
+                await repo.update_metadata(item, name=item.name, description=item.description, updated_by=operator.uid)
+                await repo.set_desktop_metadata(
+                    item,
+                    shared_desktop_metadata_from_content(
+                        slug=item.slug,
+                        name=item.name,
+                        description=item.description,
+                        source_type=item.source_type,
+                        content=content,
+                    ),
+                )
 
         try:
             _replace_file(staging_fd, parent_fd, parts[-1], new_bytes, mode)
@@ -447,4 +509,14 @@ async def _sync_root_index(db: AsyncSession, repo: SkillRepository, item: Skill,
         mcp_dependencies=mcps,
         skill_dependencies=skills,
         updated_by=operator.uid,
+    )
+    await repo.set_desktop_metadata(
+        item,
+        shared_desktop_metadata_from_content(
+            slug=item.slug,
+            name=item.name,
+            description=item.description,
+            source_type=item.source_type,
+            content=content,
+        ),
     )

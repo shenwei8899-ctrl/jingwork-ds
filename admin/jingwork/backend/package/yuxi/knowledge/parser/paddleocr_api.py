@@ -227,7 +227,7 @@ class PaddleOCRAPIParser(BaseDocumentProcessor):
                 "image_download_failed",
             )
 
-        image_bucket = params.get("image_bucket") or get_minio_client().KB_BUCKETS["images"]
+        image_bucket = params.get("image_bucket") or get_minio_client().get_kb_bucket("images")
         image_prefix = str(params.get("image_prefix") or "unknown/kb-images").strip("/") or "unknown/kb-images"
         filename = Path(image_path).name or "paddleocr_image"
         suffix = Path(filename).suffix

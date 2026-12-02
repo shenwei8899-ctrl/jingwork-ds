@@ -32,10 +32,8 @@
             <span>远程安装</span>
           </a-button>
           <a-upload
-            accept=".zip,.md"
             :show-upload-list="false"
             :custom-request="handleImportUpload"
-            :before-upload="beforeSkillUpload"
             :disabled="loading || importing"
           >
             <a-button type="primary" :loading="importing" class="lucide-icon-btn">
@@ -62,6 +60,26 @@
       </template>
     </PageShoulder>
 
+    <slot name="before-skills" />
+
+    <div class="skill-category-filters">
+      <a-select
+        v-model:value="selectedLibrary"
+        aria-label="筛选技能库"
+        placeholder="全部技能库"
+        allow-clear
+        :options="libraryFilterOptions"
+        @change="selectedCategory = undefined"
+      />
+      <a-select
+        v-model:value="selectedCategory"
+        aria-label="筛选业务分类"
+        placeholder="全部分类"
+        allow-clear
+        :options="categoryFilterOptions"
+      />
+    </div>
+
     <div
       v-if="visibleSkillGroups.length === 0"
       class="extension-card-grid-empty-state skill-empty-state"
@@ -71,12 +89,12 @@
           <WandSparkles :size="22" />
         </div>
         <div class="skill-empty-title">
-          {{ searchQuery ? '没有匹配的 Skill' : '还没有添加 Skill' }}
+          {{ searchQuery || selectedLibrary || selectedCategory ? '没有匹配的 Skill' : '还没有添加 Skill' }}
         </div>
         <div class="skill-empty-desc">
           {{
-            searchQuery
-              ? '换个关键词试试，或清空搜索条件。'
+            searchQuery || selectedLibrary || selectedCategory
+              ? '换个关键词或分类试试，或清空筛选条件。'
               : '可以从远程仓库安装，或上传本地 Skill 文件。'
           }}
         </div>
@@ -216,6 +234,10 @@
             </a-button>
           </div>
           <div class="skill-preview-footer-right">
+            <a-button
+              v-if="canManageSkill(previewSkill) && previewSkill.sourceScope !== 'personal' && previewSkill.sourceType !== 'builtin'"
+              @click="openLabels(previewSkill)"
+            >设置分类</a-button>
             <a-button @click="closeSkillPreview">关闭</a-button>
             <a-button
               v-if="previewSkill.sourceScope !== 'personal'"
@@ -230,6 +252,12 @@
       </div>
     </a-modal>
 
+    <SkillLabelsModal
+      v-model:open="labelsOpen"
+      :skill="labelsSkill"
+      :skills="skills"
+      @saved="fetchSkills"
+    />
     <SkillMarketModal
       v-model:open="marketOpen"
       @prepared="
@@ -536,6 +564,8 @@ import { useUserStore } from '@/stores/user'
 import SkillMarketModal from './SkillMarketModal.vue'
 import SkillInstallFlowModal from './SkillInstallFlowModal.vue'
 import SkillSuiteCard from './SkillSuiteCard.vue'
+import SkillLabelsModal from './SkillLabelsModal.vue'
+import { matchesSkillCategory, skillCategoryOptions } from '@/utils/skillCategories'
 import InfoCard from '@/components/shared/InfoCard.vue'
 import PageShoulder from '@/components/shared/PageShoulder.vue'
 import MarkdownPreview from '@/components/common/MarkdownPreview.vue'
@@ -659,6 +689,23 @@ const remoteSelectionSummary = computed(() => {
 
 const repoHistory = ref([])
 
+const selectedLibrary = ref()
+const selectedCategory = ref()
+const labelsOpen = ref(false)
+const labelsSkill = ref(null)
+const libraryFilterOptions = computed(() =>
+  [...new Set(skills.value.map((skill) => skill.library).filter(Boolean))]
+    .map((value) => ({ value, label: value }))
+)
+const categoryFilterOptions = computed(() => skillCategoryOptions(
+  skills.value.filter((skill) => !selectedLibrary.value || skill.library === selectedLibrary.value)
+))
+const openLabels = (skill) => {
+  labelsSkill.value = skill
+  closeSkillPreview()
+  labelsOpen.value = true
+}
+
 const matchesSearch = (skill) => {
   if (!searchQuery.value) return true
   const q = searchQuery.value.toLowerCase()
@@ -666,6 +713,8 @@ const matchesSearch = (skill) => {
     skill.name,
     skill.slug,
     skill.description,
+    skill.library,
+    skill.category,
     ...(skill.skills || []).flatMap((item) => [item.name, item.slug, item.description])
   ]
     .filter(Boolean)
@@ -698,12 +747,15 @@ const recommendedSuiteCards = computed(() =>
   RECOMMENDED_SUITES.map((suite) => ({ ...suite, isSuite: true }))
 )
 
-const filteredInstalledSkills = computed(() => installedSkillCards.value.filter(matchesSearch))
+const filteredInstalledSkills = computed(() => installedSkillCards.value.filter((skill) =>
+  matchesSearch(skill) && matchesSkillCategory(skill, selectedLibrary.value, selectedCategory.value)
+))
 const skillGroups = computed(() => [
   {
     key: 'recommended',
     title: '推荐',
-    skills: isBatchDeleteMode.value ? [] : recommendedSuiteCards.value.filter(matchesSearch)
+    skills: isBatchDeleteMode.value || selectedLibrary.value || selectedCategory.value
+      ? [] : recommendedSuiteCards.value.filter(matchesSearch)
   },
   {
     key: 'personal',
@@ -844,6 +896,7 @@ const skillCardTags = (skill) => {
   }
   return [
     { name: getSkillShareLabel(skill), color: 'gray' },
+    ...(skill.category ? [{ name: skill.category, color: 'gray' }] : []),
     ...(skill.shadowed_by_personal ? [{ name: '已被个人版本覆盖', color: 'orange' }] : [])
   ]
 }
@@ -1052,15 +1105,6 @@ const fetchSkills = async () => {
   }
 }
 
-const beforeSkillUpload = (file) => {
-  const lower = file.name.toLowerCase()
-  if (!lower.endsWith('.zip') && lower !== 'skill.md') {
-    message.error('仅支持上传 .zip 文件或 SKILL.md 文件')
-    return false
-  }
-  return true
-}
-
 const openInstallFlow = (flow) => {
   installFlow.value = flow
   installFlowOpen.value = true
@@ -1103,7 +1147,7 @@ const handleImportUpload = async ({ file, onSuccess, onError }) => {
     openInstallFlow({
       kind: 'draft',
       title: `安装 ${file.name}`,
-      description: '检查 Skill 依赖与生效范围，然后完成安装。',
+      description: '选择安装位置与生效范围，然后完成安装。',
       drafts: [result?.data]
     })
     onSuccess?.(result)
@@ -1272,6 +1316,18 @@ defineExpose({
 </script>
 
 <style lang="less" scoped>
+.skill-category-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  .ant-select {
+    width: 240px;
+    max-width: 100%;
+  }
+}
+
 @import '@/assets/css/extensions.less';
 </style>
 

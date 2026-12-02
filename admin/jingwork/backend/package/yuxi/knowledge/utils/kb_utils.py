@@ -238,9 +238,11 @@ def is_minio_url(file_path: str) -> bool:
     """检测是否是本系统生成的 MinIO 存储 URL。"""
     from urllib.parse import urlparse
 
+    from yuxi.storage.minio.client import MinIOClient
+
     parsed_url = urlparse(file_path)
     if parsed_url.scheme == "minio":
-        return bool(parsed_url.netloc and parsed_url.path.lstrip("/"))
+        return parsed_url.netloc in MinIOClient.all_bucket_names() and bool(parsed_url.path.lstrip("/"))
 
     if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
         return False
@@ -249,9 +251,7 @@ def is_minio_url(file_path: str) -> bool:
     if len(path_parts) != 2:
         return False
 
-    from yuxi.storage.minio.client import MinIOClient
-
-    known_buckets = set(MinIOClient.KB_BUCKETS.values()) | MinIOClient.PUBLIC_READ_BUCKETS
+    known_buckets = MinIOClient.all_bucket_names()
     return path_parts[0] in known_buckets
 
 
@@ -274,7 +274,8 @@ def parse_minio_url(file_path: str) -> tuple[str, str]:
     try:
         from urllib.parse import unquote, urlparse
 
-        # 解析URL
+        if not is_minio_url(file_path):
+            raise ValueError("URL 不属于当前系统存储桶")
         parsed_url = urlparse(file_path)
 
         # 对于 minio:// 协议，bucket名称在netloc中

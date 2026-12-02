@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-28",
+  "environment": "test",
+  "release": "0.7.3-storage-namespaces.20261128.1",
+  "prefixes": {
+    "minio": "jingwork-test",
+    "milvusDb": "jingwork_test",
+    "milvusCollection": "jingwork_test",
+    "neo4j": "jingwork_test"
+  },
+  "migration": {
+    "ownedKnowledgeBases": 0,
+    "ownedObjects": 0,
+    "oldReferences": 0,
+    "nonOwnedObjectsChanged": false
+  },
+  "backup": {
+    "postgresArchiveValidated": true,
+    "bytes": 2748172,
+    "sha256": "0993a636c5eb6799d4a2dbfa8d8d4679fcc86fa4cafa5bc3bfc627e6638f50a4"
+  },
+  "verification": {
+    "api": {
+      "image": "jingwork-test-api:0.7.3-storage-namespaces.20261128.1",
+      "running": true,
+      "health": "healthy",
+      "sourceFilesVerified": 25
+    },
+    "worker": {
+      "image": "jingwork-test-worker:0.7.3-storage-namespaces.20261128.1",
+      "running": true,
+      "health": "healthy",
+      "sourceFilesVerified": 25
+    },
+    "web": {
+      "image": "jingwork-test-web:0.7.3-storage-namespaces.20261128.1",
+      "running": true,
+      "health": null
+    },
+    "httpRoutes": [
+      "/work/download",
+      "/work/api/system/health",
+      "/work/api/system/ready"
+    ],
+    "downloads": [
+      {
+        "file": "JingWork-0.2.3-alpha.2.20261127.3-mac-arm64-unsigned.dmg",
+        "rangeStatus": 206,
+        "bytes": 298822905
+      },
+      {
+        "file": "JingWork-0.2.3-alpha.2.20261127.3-mac-x64-unsigned.dmg",
+        "rangeStatus": 206,
+        "bytes": 321322945
+      },
+      {
+        "file": "JingWork-0.2.3-alpha.2.20261127.2-win-arm64-unsigned.exe",
+        "rangeStatus": 206,
+        "bytes": 307634132
+      },
+      {
+        "file": "JingWork-0.2.3-alpha.2.20261127.2-win-x64-unsigned.exe",
+        "rangeStatus": 206,
+        "bytes": 333928953
+      }
+    ],
+    "downloadIndexUnchanged": true,
+    "openKnowContainerUnchanged": true
+  },
+  "storageSmoke": {
+    "scope": "temporary deployment smoke",
+    "minioReadWriteAndProxy": "passed",
+    "milvusIngestRetrieveImmediateDelete": "passed",
+    "graphVectorCleanup": "passed",
+    "neo4jWriteRead": "passed",
+    "temporaryObjectsCleaned": true
+  },
+  "temporaryResourceReread": "zero remaining",
+  "limitations": [
+    "No existing local knowledge-base data was present to migrate.",
+    "The deployed smoke uses storage operations; a full browser/API knowledge-ingestion flow was not run."
+  ]
+}

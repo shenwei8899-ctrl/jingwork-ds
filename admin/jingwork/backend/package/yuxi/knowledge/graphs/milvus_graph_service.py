@@ -1179,7 +1179,7 @@ class MilvusGraphService:
             return {}
 
         effective_kb_id = kb_id or self.kb_id
-        db_label = properties.get("kb_id") or effective_kb_id
+        db_label = safe_neo4j_label(properties.get("kb_id") or effective_kb_id)
         filtered_labels = [label for label in labels if label not in {"MilvusKB", db_label}]
         entity_type = "Chunk" if "Chunk" in labels else properties.get("label", "Entity")
         name = properties.get("name") or properties.get("content_preview") or properties.get("chunk_id") or "Unknown"

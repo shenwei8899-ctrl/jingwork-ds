@@ -5,8 +5,8 @@ export const guideGroups = [
       {
         slug: '',
         label: '简介',
-        title: 'Jing Work：你的智能工作伙伴',
-        description: '认识蓝鲸，连接知识、工具与日常工作。'
+        title: '小竞同学：你的智能工作伙伴',
+        description: '认识小竞同学，连接知识、工具与日常工作。'
       },
       {
         slug: 'quickstart',

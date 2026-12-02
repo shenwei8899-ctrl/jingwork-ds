@@ -15,10 +15,19 @@ from yuxi.services.iam_service import (
     iam_failure,
     iam_request,
     logout_iam_session,
+    read_user_default_key,
 )
 from yuxi.storage.postgres.models_business import User
 
 iam = APIRouter(prefix="/auth/iam", tags=["enterprise identity"])
+
+
+@iam.post("/default-key")
+async def iam_default_key(request: Request, user: User = Depends(get_required_user)):
+    """为当前已认证用户提供 MCP 凭据；用户标识由认证依赖决定。"""
+    if not request.headers.get("authorization", "").startswith("Bearer yxkey_"):
+        raise iam_failure(403, "iam_device_required", "请通过已授权的桌面设备获取默认 Key")
+    return JSONResponse(await read_user_default_key(user, get_iam_config()), headers={"Cache-Control": "no-store"})
 
 
 @iam.get("/config")

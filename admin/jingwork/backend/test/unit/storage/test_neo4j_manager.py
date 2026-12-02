@@ -9,7 +9,7 @@ from yuxi.storage.neo4j import manager as neo4j_manager
 
 @pytest.mark.parametrize("label", ["kb_test", "MilvusKB", "_internal_1"])
 def test_safe_neo4j_label_accepts_valid_labels(label):
-    assert safe_neo4j_label(label) == label
+    assert safe_neo4j_label(label) == f"jingwork_{label}"
 
 
 @pytest.mark.parametrize("label", ["", "1invalid", "has-dash", "has space", "中文"])

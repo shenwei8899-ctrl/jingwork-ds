@@ -16,6 +16,7 @@ from yuxi.models.providers.service import (
     get_all_model_providers,
     get_model_provider_by_id,
     resolve_api_key,
+    probe_provider_config,
     test_model_status_by_spec,
     update_provider_config,
 )
@@ -123,6 +124,22 @@ async def list_providers(
     return {"success": True, "data": data}
 
 
+@model_providers.post("/probe")
+async def probe_provider(payload: ModelProviderPayload, _user: User = Depends(get_admin_user)):
+    """以草稿验证模型目录，错误不携带凭据，不写入供应商配置。"""
+    try:
+        models = await probe_provider_config(payload.model_dump(exclude_none=True), uid=str(_user.uid))
+        return {"success": True, "data": [{"id": model["id"]} for model in models]}
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    except httpx.HTTPStatusError as error:
+        raise HTTPException(
+            502, f"模型目录验证失败（HTTP {error.response.status_code}），请检查 API Key、地址和访问权限"
+        ) from None
+    except httpx.HTTPError:
+        raise HTTPException(502, "无法连接模型目录，请检查网络和 API 基础地址") from None
+
+
 @model_providers.post("")
 async def create_provider(
     payload: ModelProviderPayload,
@@ -228,14 +245,16 @@ async def get_remote_models(
     if provider is None:
         raise HTTPException(status_code=404, detail=f"供应商 {provider_id} 不存在")
     try:
-        models = await fetch_remote_models(provider)
+        models = await fetch_remote_models(provider, uid=str(current_user.uid))
         return {"success": True, "data": models}
     except httpx.HTTPStatusError as e:
         # 远程 API 返回的错误，不透传状态码避免前端误判为系统认证失败
-        detail = e.response.text
         if e.response.status_code == 401:
             raise HTTPException(status_code=502, detail="远端 API 认证失败，请检查 API Key 配置")
-        raise HTTPException(status_code=e.response.status_code, detail=f"Models 请求失败: {detail}")
+        raise HTTPException(
+            status_code=e.response.status_code,
+            detail=f"Models 请求失败（HTTP {e.response.status_code}），请检查模型服务配置",
+        )
     except HTTPException:
         raise
     except Exception as e:
@@ -300,7 +319,7 @@ async def get_model_status_by_spec(
 ):
     """根据 full spec 检查模型状态（自动识别 V1/V2、Chat/Embedding）。"""
     try:
-        result = await test_model_status_by_spec(spec)
+        result = await test_model_status_by_spec(spec, uid=str(current_user.uid))
         return {"success": True, "data": result}
     except HTTPException:
         raise

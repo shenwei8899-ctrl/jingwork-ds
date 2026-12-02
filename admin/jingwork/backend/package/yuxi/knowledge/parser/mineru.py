@@ -192,7 +192,7 @@ class MinerUParser(BaseDocumentProcessor):
                     try:
                         from yuxi.storage.minio import get_minio_client
 
-                        image_bucket = params.get("image_bucket") or get_minio_client().KB_BUCKETS["images"]
+                        image_bucket = params.get("image_bucket") or get_minio_client().get_kb_bucket("images")
                         image_prefix = params.get("image_prefix") or "unknown/kb-images"
 
                         processed = process_zip_file_sync(

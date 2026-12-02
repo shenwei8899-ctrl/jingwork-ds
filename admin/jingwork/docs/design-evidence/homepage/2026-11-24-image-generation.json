@@ -1,0 +1,44 @@
+{
+  "generator": "Built-in image_gen",
+  "use": "公开首页首屏及四个功能页签的产品能力示意",
+  "format": "1536×1024 WebP, quality 88",
+  "prompt_set": [
+    {
+      "asset": "web/public/home/jing-chat-20261124.webp",
+      "prompt": "Use case: ui-mockup. Create a polished Chinese desktop AI work application promotional illustration for the 小竞同学 product homepage. Output a wide landscape image, 1536×1024, crisp front-facing UI, no laptop or device mockup, no perspective. A coherent premium enterprise SaaS interface with a very pale blue to lavender background, white translucent cards, fine gray borders, indigo #625bff accents, generous whitespace. Left slim sidebar with a tiny friendly blue whale icon and exact product name 小竞同学, then concise Chinese navigation 新会话 / 助理 / 专家·技能·连接器 / 资料库. Main screen shows an elegant friendly blue whale assistant with a small cap above a greeting, exact large headline 你好，今天一起完成什么？. A compact selected-agent pill reads 竞网通用智能体. Below, three beautifully laid out concise task cards labeled 知识库问答 / 文档与报告 / 数据分析. A subtle resource strip reads 竞网知识库 · 84 个竞网技能 · 共享技能. At bottom a spacious realistic empty composer with placeholder 描述你的目标，让小竞帮你完成 and a small indigo send arrow. Main content must be large and readable at website scale. Use restrained icons and realistic alignment, no fake charts, no random placeholder paragraphs, no English gibberish, no invented claims, no real user information, no API credentials. This is a product capability visualization, not a real screenshot. Small understated label 功能示意 in the lower right. Match a calm, approachable, luminous blue enterprise product design.",
+      "bytes": 82870,
+      "sha256": "85a42772cfe2a2b65d85e76fd73aad9883055db66c3d4f66ddc9fbdc3396401a"
+    },
+    {
+      "asset": "web/public/home/jing-experts-20261124.webp",
+      "prompt": "Use case: ui-mockup. A Chinese 小竞同学 enterprise AI desktop application product capability illustration, landscape 1536×1024. Cohesive luminous white / very pale blue / lavender UI with indigo #625bff accents, translucent white cards, fine borders, soft light, restrained icons, spacious alignment, front-on flat app screen filling the frame, no perspective or device frame. Left slim sidebar with friendly tiny smiling blue whale icon and 小竞同学 brand, menu 新会话 / 助理 (selected) / 专家·技能·连接器 / 资料库. Main title 我的智能体, tabs 企业智能体 / 我的智能体 / 内置智能体 with 我的智能体 selected. Feature one large polished agent card at the top-left named exactly 竞网通用智能体, blue whale avatar wearing a small blue graduation cap, green status 可用, concise description 自动连接竞网知识库，按需调用专业技能, three resource chips 全部授权知识库 / 84 个竞网技能 / 已发布共享技能, a prominent 开始对话 button and small 设为默认 action. Beside it a clean visual relationship diagram using simple rounded document/library/skills icons, three small floating labeled resource cards 知识库 / 技能库 / 工具连接, all visibly connected to the featured agent card with thin indigo lines. Bottom of the main screen has two smaller example agent cards 文案专家 and 数据分析师, minimal icons and short descriptions. This is a premium realistic SaaS product visualization of ready-to-use enterprise capabilities; readable precise Chinese, no random paragraphs, no unrequested extra features, no fake personal data or API keys. Make 竞网通用智能体 and 开始对话 unmistakable. Small subtle 功能示意 label lower right.",
+      "bytes": 84560,
+      "sha256": "e2500699495aa48b62ca98ee5939b81830f8f63b9653bc92e66d57d47c75aeda"
+    },
+    {
+      "asset": "web/public/home/jing-connectors-20261124.webp",
+      "prompt": "Use case: ui-mockup. Create a refined Chinese enterprise AI desktop app product capability illustration for 小竞同学, 1536×1024 landscape, filling the frame as a front-facing app interface, no laptop, no perspective. Match a coherent premium luminous pale blue and lavender design, translucent white cards, delicate gray-lilac dividers and indigo #625bff accents; plenty of white space, legible clean Chinese typography, polished simple icons. Slim left sidebar: tiny smiling blue whale and 小竞同学; menu 新会话 / 助理 / 专家·技能·连接器 (selected) / 资料库. Main header 连接器, subtitle 让知识与工具，随时为你所用. A large featured card on left of main content labeled exactly 竞网知识库 with an elegant indigo book/database icon, green compact badge 已连接, concise line 当前账号授权访问的知识库. Under it a tidy visual of three small connected folder cards 产品资料 / 业务文档 / 团队经验. A clean security strip reads 使用当前用户身份 · 按权限访问. On right of main content, a neat 2×2 grid of four smaller service category cards with restrained line icons and exact titles 文档 / 会议 / 邮箱 / 笔记, subtle lower text 按需连接 on each. Lower area has one wide calm callout with a chat bubble and exact text 在对话中发现知识、检索资料、调用工具. The composition emphasizes one managed enterprise knowledge connector plus familiar optional tool categories. Do not show server URLs, authorization values, tokens, headers, passwords, real users, invented third-party logos or lorem ipsum. Small understated 功能示意 lower right. Beautiful crisp professional enterprise software illustration, not a literal real screenshot.",
+      "bytes": 75810,
+      "sha256": "307ea7e6b8e106969c23867e2974792c97b8c786294bcdc87f7cbc2803676b56"
+    },
+    {
+      "asset": "web/public/home/jing-skills-20261124.webp",
+      "prompt": "Use case: ui-mockup. Generate a polished Chinese enterprise AI application promotional UI illustration for 小竞同学, 1536×1024 landscape. Front-facing flat desktop interface fills frame with no laptop or perspective. Cohesive luminous pale blue / white / lavender palette, indigo #625bff highlights, translucent white cards, gentle precise shadows, very clean layout, crisp readable Chinese. Left slim sidebar with tiny smiling blue whale and 小竞同学, menu 新会话 / 助理 / 专家·技能·连接器 selected / 资料库. Main large title 技能库. Just below two tabs 竞网技能库 with an elegant badge 84, and 共享技能 with small badge 已发布. A concise subtitle 按需调用，让专业方法随时可用. Main area a beautiful 2×3 grid of six generous skill cards with distinct high-quality simple indigo line icons and readable exact titles: 会议纪要 / 内容创作 / 数据分析 / 文档处理 / 演示文稿 / 知识整理. Each card has one short muted category label and a small 查看技能 arrow; avoid dense body text. At lower right a compact highlighted panel with a friendly blue whale wearing a blue graduation cap and title 竞网通用智能体, text 自动发现技能，按需加载说明与资源. At lower left a subtle resource relationship illustration of folders, a SKILL.md document and a tool icon, with labels 技能说明 / 配套资源 / 按需加载. This image conveys 84 bundled enterprise Skills plus published shared Skills without user-by-user setup. Use professional calm enterprise software styling, no lorem ipsum, no credentials, no real user data or invented numbers besides 84. Small understated 功能示意 lower right.",
+      "bytes": 101222,
+      "sha256": "7d5cea219dde7398ac815d1ff7a55c30feb4f493ff833cf0215a0a81a67b8618"
+    }
+  ],
+  "verification": {
+    "deployment": "https://xxh-test.hnjing.com/work/",
+    "image": "jingwork-test-web:0.7.3-home-images.20261124.1",
+    "images": "All four served files matched local SHA-256 and loaded at 1536×1024 in the browser.",
+    "ui": "Desktop 1440×1000 and narrow 390×844 inspected; all four feature tabs and the hero image preview passed; narrow document width matched 390.",
+    "source_checks": "HomeView ESLint passed; 7 download/home template tests passed; Vite build with /work/ prefix passed.",
+    "evidence": [
+      "2026-11-24/homepage-desktop.jpg",
+      "2026-11-24/homepage-experts.jpg",
+      "2026-11-24/homepage-skills.jpg",
+      "2026-11-24/homepage-mobile.jpg"
+    ]
+  }
+}

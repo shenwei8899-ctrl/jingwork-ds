@@ -21,6 +21,7 @@ async def test_desktop_config_resolves_env_and_excludes_non_chat(monkeypatch):
 
     monkeypatch.setenv("TEST_DESKTOP_MODEL_KEY", "test-key")
     monkeypatch.setattr(model_provider_router, "get_all_model_providers", providers)
+
     async def unmanaged(uid, db):
         return {"managed": False}
 
@@ -96,6 +97,7 @@ async def test_update_provider_commits_before_refreshing_cache(monkeypatch):
 @pytest.mark.asyncio
 async def test_managed_desktop_configuration_never_exports_vendor_keys(monkeypatch):
     """启用统一配置后不向桌面下发任何供应商密钥。"""
+
     async def managed(uid, db):
         return {"managed": True}
 
@@ -106,3 +108,33 @@ async def test_managed_desktop_configuration_never_exports_vendor_keys(monkeypat
     monkeypatch.setattr(model_provider_router, "get_all_model_providers", providers)
     result = await model_provider_router.desktop_provider_config(SimpleNamespace(uid="admin-test"), None)
     assert result == {"success": True, "data": [], "managed": True}
+
+
+@pytest.mark.asyncio
+async def test_probe_returns_only_model_ids_without_saving(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    probe = AsyncMock(return_value=[{"id": "company-chat", "private": "hidden"}])
+    monkeypatch.setattr(model_provider_router, "probe_provider_config", probe)
+    result = await model_provider_router.probe_provider(
+        ModelProviderPayload(provider_id="company"), SimpleNamespace(uid="admin")
+    )
+    assert result == {"success": True, "data": [{"id": "company-chat"}]}
+    probe.assert_awaited_once_with({"provider_id": "company"}, uid="admin")
+
+
+@pytest.mark.asyncio
+async def test_probe_redacts_provider_error_credentials(monkeypatch):
+    import httpx
+    from fastapi import HTTPException
+    from unittest.mock import AsyncMock
+
+    request = httpx.Request("GET", "https://example.com/models?secret=fixture")
+    error = httpx.HTTPStatusError("private fixture", request=request, response=httpx.Response(401, request=request))
+    monkeypatch.setattr(model_provider_router, "probe_provider_config", AsyncMock(side_effect=error))
+    with pytest.raises(HTTPException) as caught:
+        await model_provider_router.probe_provider(
+            ModelProviderPayload(provider_id="company"), SimpleNamespace(uid="admin")
+        )
+    assert caught.value.status_code == 502
+    assert "401" in caught.value.detail and "fixture" not in caught.value.detail

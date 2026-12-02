@@ -153,9 +153,7 @@ def test_normalize_extraction_result_drops_over_long_label_and_relation_type():
     over_long_relation_type = normalize_extraction_result(
         {
             "entities": [{"text": "A"}, {"text": "B"}],
-            "relations": [
-                {"source": "A", "target": "B", "text": "r", "label": "T" * (MAX_RELATION_TYPE_LENGTH + 1)}
-            ],
+            "relations": [{"source": "A", "target": "B", "text": "r", "label": "T" * (MAX_RELATION_TYPE_LENGTH + 1)}],
         },
         "llm",
     )
@@ -1119,8 +1117,8 @@ def test_milvus_graph_service_writes_chunk_entity_and_relation():
     assert {entity["label"] for entity in entities} == {"Person", "Organization"}
     assert triples[0]["relation_type"] == "WORKS_AT"
     queries = [call.args[0] for call in tx.run.call_args_list]
-    assert any("MERGE (c:Chunk:MilvusKB:`kb_test`" in query for query in queries)
-    assert any("MERGE (e:Entity:MilvusKB:`kb_test`" in query for query in queries)
+    assert any("MERGE (c:Chunk:MilvusKB:`jingwork_kb_test`" in query for query in queries)
+    assert any("MERGE (e:Entity:MilvusKB:`jingwork_kb_test`" in query for query in queries)
     assert any("MERGE (source)-[r:RELATION" in query for query in queries)
     entity_call = next(call for call in tx.run.call_args_list if "MERGE (e:Entity" in call.args[0])
     assert entity_call.kwargs["attributes"] == '[{"text": "工程师", "label": "Occupation"}]'
@@ -1158,7 +1156,7 @@ def test_milvus_graph_service_delete_file_graph_uses_scoped_streaming_queries():
     assert "DELETE m" in cleanup_query
     assert "WITH DISTINCT e" in cleanup_query
     assert "collect(" not in cleanup_query
-    assert "MATCH (e:Entity:MilvusKB:`kb_test` {kb_id: $kb_id})" not in cleanup_query
+    assert "MATCH (e:Entity:MilvusKB:`jingwork_kb_test` {kb_id: $kb_id})" not in cleanup_query
     assert "DETACH DELETE c" in queries[2]
 
 
@@ -1219,9 +1217,7 @@ def test_milvus_graph_service_delete_file_graph_uses_scoped_streaming_queries():
         ),
     ],
 )
-def test_milvus_graph_service_process_query_result(
-    payload, limit, exclude_chunk, expected_node_ids, expected_edge_ids
-):
+def test_milvus_graph_service_process_query_result(payload, limit, exclude_chunk, expected_node_ids, expected_edge_ids):
     service = MilvusGraphService()
     result = service._process_query_result(payload, limit=limit, kb_id="kb_test", exclude_chunk=exclude_chunk)
 

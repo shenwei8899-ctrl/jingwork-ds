@@ -8,6 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from yuxi.storage.names import (
+    document_collection_name as document_collection_name,
+    graph_entity_collection_name as graph_entity_collection_name,
+    graph_triple_collection_name as graph_triple_collection_name,
+)
 from yuxi.utils import hashstr
 
 
@@ -32,14 +37,6 @@ def compute_triple_id(
         f"{kb_id}:{source_normalized_name}:{source_label}:{relation_type}:{target_normalized_name}:{target_label}",
         length=32,
     )
-
-
-def graph_entity_collection_name(kb_id: str) -> str:
-    return f"{kb_id}_entity"
-
-
-def graph_triple_collection_name(kb_id: str) -> str:
-    return f"{kb_id}_triple"
 
 
 def build_graph_payload(normalized_result: dict[str, Any]) -> dict[str, Any]:

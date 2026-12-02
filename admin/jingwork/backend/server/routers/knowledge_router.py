@@ -145,12 +145,12 @@ async def _delete_document_storage_objects(kb_id: str, doc_id: str, file_path: s
             logger.warning(f"从MinIO删除原始文件失败: {minio_error}")
 
     try:
-        await minio_client.adelete_file(minio_client.KB_BUCKETS["parsed"], f"{kb_id}/parsed/{doc_id}.md")
+        await minio_client.adelete_file(minio_client.get_kb_bucket("parsed"), f"{kb_id}/parsed/{doc_id}.md")
     except Exception as minio_error:
         logger.warning(f"从MinIO删除解析结果失败: {minio_error}")
 
     try:
-        await minio_client.adelete_file(minio_client.KB_BUCKETS["parsed"], f"{kb_id}/preview/{doc_id}.pdf")
+        await minio_client.adelete_file(minio_client.get_kb_bucket("parsed"), f"{kb_id}/preview/{doc_id}.pdf")
     except Exception as minio_error:
         logger.warning(f"从MinIO删除预览 PDF 失败: {minio_error}")
 
@@ -1277,7 +1277,7 @@ async def get_kb_image(kb_id: str, object_path: str, current_user: User = Depend
     minio_client = get_minio_client()
     try:
         minio_response = await minio_client.adownload_response(
-            bucket_name=MinIOClient.KB_BUCKETS["images"],
+            bucket_name=MinIOClient.get_kb_bucket("images"),
             object_name=object_name,
         )
     except StorageError as error:
@@ -1565,7 +1565,7 @@ async def fetch_url(
 
         # 3. 上传到 MinIO
         minio_client = get_minio_client()
-        bucket_name = MinIOClient.KB_BUCKETS["documents"]
+        bucket_name = MinIOClient.get_kb_bucket("documents")
         await asyncio.to_thread(minio_client.ensure_bucket_exists, bucket_name)
 
         folder = kb_id if kb_id else "unknown"
@@ -1623,7 +1623,7 @@ async def import_workspace_files(
     await _require_manage_permission_if_kb_id(kb_id, current_user)
     await _ensure_database_supports_documents(kb_id, "文档添加/解析/入库")
 
-    bucket_name = MinIOClient.KB_BUCKETS["documents"]
+    bucket_name = MinIOClient.get_kb_bucket("documents")
     results = []
     for workspace_path in paths:
         filename, file_bytes = await read_workspace_file_bytes(
@@ -1719,7 +1719,7 @@ async def upload_file(
     timestamp = int(time.time() * 1000)
     minio_filename = f"{basename}_{timestamp}{ext}"
 
-    bucket_name = MinIOClient.KB_BUCKETS["documents"]
+    bucket_name = MinIOClient.get_kb_bucket("documents")
     folder = kb_id if kb_id else "unknown"
     object_name = f"{folder}/upload/{minio_filename}"
 

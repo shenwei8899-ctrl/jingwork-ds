@@ -12,7 +12,10 @@ from datetime import timedelta
 from io import BytesIO
 from urllib.parse import quote, urlsplit
 
+from yuxi.storage.names import minio_bucket_prefix, minio_bucket_names
+
 from urllib3 import BaseHTTPResponse
+from urllib3.exceptions import HTTPError
 from yuxi.utils import logger
 
 from minio import Minio
@@ -35,11 +38,14 @@ class UploadResult:
 
 
 def normalize_public_minio_url(value: str | None) -> str | None:
-    if not value or value.startswith("/minio/public/"):
+    if not value:
+        return value
+    public_paths = ("/public/", f"/{MinIOClient.get_public_bucket()}/")
+    if value.startswith(tuple(f"/minio{path}" for path in public_paths)):
         return value
     try:
         parsed = urlsplit(value)
-        if parsed.port != 9000 or not parsed.path.startswith("/public/"):
+        if parsed.port != 9000 or not parsed.path.startswith(public_paths):
             return value
     except ValueError:
         return value
@@ -57,17 +63,29 @@ class MinIOClient:
     简化的 MinIO 客户端类
     """
 
-    PUBLIC_READ_BUCKETS = {"public"}
+    @classmethod
+    def get_kb_bucket(cls, bucket_type: str) -> str:
+        """根据资源用途返回本系统桶名；知识库图片保持私有。"""
+        return minio_bucket_names()["documents" if bucket_type == "parsed" else bucket_type]
 
-    # 知识库相关的 bucket 名称；images 使用私有 bucket，图片统一经后端鉴权代理访问
-    KB_BUCKETS = {
-        "documents": "knowledgebases",
-        "parsed": "knowledgebases",
-        "images": "kb-images",
-    }
+    @classmethod
+    def get_image_bucket(cls) -> str:
+        """返回经知识库权限代理读取的私有图片桶。"""
+        return cls.get_kb_bucket("images")
+
+    @classmethod
+    def get_public_bucket(cls) -> str:
+        """返回唯一允许匿名读取的新公开桶。"""
+        return minio_bucket_names()["public"]
+
+    @classmethod
+    def all_bucket_names(cls) -> set[str]:
+        """返回当前系统允许识别的业务桶名。"""
+        return {cls.get_kb_bucket("documents"), cls.get_image_bucket(), cls.get_public_bucket()}
 
     def __init__(self):
         """初始化 MinIO 客户端"""
+        minio_bucket_prefix()
         self.endpoint = os.getenv("MINIO_URI") or "http://minio:9000"
         self.access_key = os.getenv("MINIO_ACCESS_KEY") or "minioadmin"
         self.secret_key = os.getenv("MINIO_SECRET_KEY") or "minioadmin"
@@ -103,6 +121,7 @@ class MinIOClient:
 
     def ensure_bucket_exists(self, bucket_name: str) -> bool:
         """确保存储桶存在"""
+        self._require_owned_bucket(bucket_name)
         try:
             created = False
             if not self.client.bucket_exists(bucket_name=bucket_name):
@@ -112,13 +131,13 @@ class MinIOClient:
 
             self._ensure_public_read_access(bucket_name)
 
-            if created and bucket_name in self.PUBLIC_READ_BUCKETS:
+            if created and bucket_name == self.get_public_bucket():
                 logger.info(f"存储桶 '{bucket_name}' 已配置为公开可读")
 
             return True
-        except S3Error as e:
+        except (S3Error, HTTPError) as e:
             logger.error(f"存储桶 '{bucket_name}' 错误: {e}")
-            raise StorageError(f"Error with bucket '{bucket_name}': {e}")
+            raise StorageError(f"Error with bucket '{bucket_name}': {e}") from e
         except StorageError:
             raise
 
@@ -140,17 +159,17 @@ class MinIOClient:
             )
 
             assert result is not None
-            if bucket_name in self.PUBLIC_READ_BUCKETS:
+            if bucket_name == self.get_public_bucket():
                 url = f"{self.public_base_url}/{bucket_name}/{quote(object_name, safe='/')}"
             else:
                 url = f"http://{self.public_endpoint}/{bucket_name}/{object_name}"
 
             return UploadResult(url, bucket_name, object_name)
 
-        except S3Error as e:
+        except (S3Error, HTTPError) as e:
             error_msg = f"上传文件 '{object_name}' 失败: {e}"
             logger.error(error_msg)
-            raise StorageError(error_msg)
+            raise StorageError(error_msg) from e
 
     async def aupload_file(
         self,
@@ -166,6 +185,7 @@ class MinIOClient:
 
     def upload_file_from_path(self, bucket_name: str, object_name: str, file_path: str) -> UploadResult:
         """从文件路径上传文件"""
+        self._require_owned_bucket(bucket_name)
         try:
             with open(file_path, "rb") as file_data:
                 data = file_data.read()
@@ -176,6 +196,11 @@ class MinIOClient:
             raise StorageError(f"文件 '{file_path}' 不存在")
         except Exception as e:
             raise StorageError(f"从路径上传文件失败: {e}")
+
+    def _require_owned_bucket(self, bucket_name: str) -> None:
+        """业务读写只接受当前系统桶；旧桶仅由独立迁移工具访问。"""
+        if bucket_name not in self.all_bucket_names():
+            raise StorageError("禁止访问当前系统命名空间以外的存储桶，请先完成存量迁移")
 
     def _guess_content_type(self, object_name: str) -> str:
         """根据文件名猜测 MIME 类型"""
@@ -200,6 +225,7 @@ class MinIOClient:
 
     def download_file(self, bucket_name: str, object_name: str) -> bytes:
         """下载文件"""
+        self._require_owned_bucket(bucket_name)
         response = None
         try:
             response = self.client.get_object(bucket_name=bucket_name, object_name=object_name)
@@ -218,6 +244,7 @@ class MinIOClient:
 
     async def adownload_response(self, bucket_name: str, object_name: str) -> BaseHTTPResponse:
         """异步下载文件"""
+        self._require_owned_bucket(bucket_name)
         try:
             response = await asyncio.to_thread(
                 self.client.get_object,
@@ -233,6 +260,7 @@ class MinIOClient:
 
     async def adownload_file(self, bucket_name: str, object_name: str) -> bytes:
         """异步下载文件"""
+        self._require_owned_bucket(bucket_name)
         response = None
         try:
             response = await asyncio.to_thread(self.client.get_object, bucket_name=bucket_name, object_name=object_name)
@@ -251,6 +279,7 @@ class MinIOClient:
 
     def get_presigned_url(self, bucket_name: str, object_name: str, days=7) -> str:
         """将minio放在内网访问，外部通过返回代理链接访问"""
+        self._require_owned_bucket(bucket_name)
         res_url = self.client.get_presigned_url(
             method="GET", bucket_name=bucket_name, object_name=object_name, expires=timedelta(days=days)
         )
@@ -258,6 +287,7 @@ class MinIOClient:
 
     def delete_file(self, bucket_name: str, object_name: str) -> bool:
         """删除文件"""
+        self._require_owned_bucket(bucket_name)
         try:
             self.client.remove_object(bucket_name=bucket_name, object_name=object_name)
             logger.info(f"成功删除 '{object_name}' 从存储桶 '{bucket_name}'")
@@ -289,6 +319,7 @@ class MinIOClient:
         Returns:
             删除的对象数量
         """
+        self._require_owned_bucket(bucket_name)
         deleted_count = 0
 
         def _delete_objects():
@@ -309,6 +340,7 @@ class MinIOClient:
 
     async def alist_object_metadata(self, bucket_name: str, prefix: str) -> list[dict]:
         """在线程池中列出过期清理所需的对象元数据。"""
+        self._require_owned_bucket(bucket_name)
 
         def list_metadata() -> list[dict]:
             try:
@@ -334,6 +366,7 @@ class MinIOClient:
         Returns:
             是否成功
         """
+        self._require_owned_bucket(bucket_name)
         try:
             # 先删除所有对象
             await self.adelete_objects_by_prefix(bucket_name, "")
@@ -349,6 +382,7 @@ class MinIOClient:
 
     def file_exists(self, bucket_name: str, object_name: str) -> bool:
         """检查文件是否存在"""
+        self._require_owned_bucket(bucket_name)
         try:
             self.client.stat_object(bucket_name=bucket_name, object_name=object_name)
             return True
@@ -359,6 +393,7 @@ class MinIOClient:
 
     def stat_file(self, bucket_name: str, object_name: str) -> int | None:
         """获取文件大小（字节），文件不存在时返回 None"""
+        self._require_owned_bucket(bucket_name)
         try:
             stat = self.client.stat_object(bucket_name=bucket_name, object_name=object_name)
             return stat.size
@@ -373,7 +408,7 @@ class MinIOClient:
 
     def _ensure_public_read_access(self, bucket_name: str) -> None:
         """设置存储桶策略，允许公开读取对象"""
-        if bucket_name not in self.PUBLIC_READ_BUCKETS:
+        if bucket_name != self.get_public_bucket():
             return
 
         policy = {

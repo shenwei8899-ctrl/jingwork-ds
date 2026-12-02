@@ -1,5 +1,5 @@
 <script setup>
-/** 企业管理布局，页头复用 JingWork 桌面品牌。 */
+/** 企业管理布局，页头复用小竞同学桌面品牌。 */
 import jingworkMark from '@/assets/jingwork-agent.png'
 import EnterpriseSystemLogView from '@/views/EnterpriseSystemLogView.vue'
 import EnterpriseToolManageView from '@/views/EnterpriseToolManageView.vue'
@@ -52,7 +52,9 @@ const router = useRouter()
 const isKnowledgeDetailPage = computed(() =>
   ['ExtensionKnowledgeBaseDetail', 'ExtensionEvaluationBenchmarkDetail'].includes(route.name)
 )
+const isMcpDetailPage = computed(() => route.name === 'ExtensionMcpDetail')
 const requestedPage = computed(() =>
+  isMcpDetailPage.value ? 'mcp' :
   isKnowledgeDetailPage.value || (route.path === '/extensions' && route.query.tab === 'knowledge')
     ? 'knowledge'
     : route.query.page
@@ -118,10 +120,10 @@ function select(key) {
 <template>
   <div class="enterprise-console" :class="{ collapsed }">
     <header class="enterprise-header">
-      <router-link to="/extensions" class="enterprise-brand" title="JingWork 首页" aria-label="JingWork 首页">
+      <router-link to="/extensions" class="enterprise-brand" title="小竞同学首页" aria-label="小竞同学首页">
         <img :src="jingworkMark" alt="" />
         <span v-if="!collapsed" class="enterprise-brand-name">
-          <span class="enterprise-brand-title">JingWork</span>
+          <span class="enterprise-brand-title">小竞同学</span>
           <span class="enterprise-brand-badge">HARNESS</span>
         </span>
       </router-link>
@@ -192,7 +194,7 @@ function select(key) {
       aria-label="管理内容"
     >
       <router-view v-if="isChatPage" />
-      <router-view v-else-if="isKnowledgeDetailPage" :key="route.path" />
+      <router-view v-else-if="isKnowledgeDetailPage || isMcpDetailPage" :key="route.path" />
       <EnterpriseComingSoonView v-if="pendingPage" :title="pendingPage.label" />
       <EnterpriseOverviewView v-if="selected === 'overview'" />
       <EnterpriseNetworkView v-if="selected === 'network'" />
@@ -227,7 +229,7 @@ function select(key) {
         :page="selected"
         :key="selected"
       />
-      <EnterpriseMcpManageView v-if="selected === 'mcp'" />
+      <EnterpriseMcpManageView v-if="selected === 'mcp' && !isMcpDetailPage" />
       <EnterpriseKnowledgeManageView v-if="selected === 'knowledge' && !isKnowledgeDetailPage" />
       <EnterpriseConversationLogView v-if="selected === 'conversationLogs'" />
       <EnterpriseAuditLogView v-else-if="selected === 'auditLogs'" />

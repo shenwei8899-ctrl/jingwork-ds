@@ -3,16 +3,22 @@
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import time
+from asyncio import AbstractEventLoop, get_running_loop
+from contextlib import asynccontextmanager
 from functools import lru_cache
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field, SecretStr, ValidationError
+from redis.asyncio import Redis
+from redis.exceptions import LockError, RedisError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +26,21 @@ from yuxi.storage.postgres.models_business import Department, User
 from yuxi.storage.redis import get_async_redis_client
 from yuxi.utils.auth_utils import AuthUtils
 from yuxi.utils.datetime_utils import utc_now_naive
+
+logger = logging.getLogger(__name__)
+_http_clients: dict[AbstractEventLoop, httpx.AsyncClient] = {}
+
+# 比较与写入同属 Redis 原子操作，保留原到期时间，拒绝覆盖新版本或恢复已删除会话。
+_REPLACE_SESSION = """
+if redis.call('GET', KEYS[1]) ~= ARGV[1] or redis.call('PTTL', KEYS[1]) <= 0 then
+    return 0
+end
+if ARGV[2] == '' then
+    return redis.call('DEL', KEYS[1])
+end
+redis.call('SET', KEYS[1], ARGV[2], 'XX', 'KEEPTTL')
+return 1
+"""
 
 
 class IAMConfig(BaseModel):
@@ -34,6 +55,7 @@ class IAMConfig(BaseModel):
     client_id: str = ""
     client_secret: SecretStr = SecretStr("")
     service_key: SecretStr = SecretStr("")
+    knowledge_authorization: SecretStr = SecretStr("")
     tenant_id: str = ""
     tenant_code: str = ""
     subsystem_code: str = ""
@@ -86,6 +108,28 @@ def get_iam_config() -> IAMConfig:
     return config
 
 
+def initialize_iam_http_client(config: IAMConfig) -> httpx.AsyncClient | None:
+    """为 API lifespan 注册当前循环的连接池并返回待关闭句柄。"""
+    if not config.enabled:
+        return None
+    loop = get_running_loop()
+    if loop in _http_clients:
+        raise RuntimeError("IAM HTTP client already initialized for this event loop")
+    client = _new_iam_http_client()
+    _http_clients[loop] = client
+    return client
+
+
+async def close_iam_http_client(client: httpx.AsyncClient | None) -> None:
+    """在 API 在途请求结束后移除并关闭调用方拥有的连接池。"""
+    if client is None:
+        return
+    loop = get_running_loop()
+    if _http_clients.get(loop) is client:
+        del _http_clients[loop]
+    await client.aclose()
+
+
 class IAMIdentity(BaseModel):
     """IAM 自省或目录返回的已验证身份字段。"""
 
@@ -112,6 +156,7 @@ class IAMSession(BaseModel):
     refresh_token: SecretStr
     expires_at: float
     identity: IAMIdentity
+    refresh_pending: bool = False
 
     def to_redis_json(self) -> str:
         """显式序列化服务端凭据，避免 SecretStr 的展示掩码写入存储。"""
@@ -121,6 +166,7 @@ class IAMSession(BaseModel):
                 "refresh_token": self.refresh_token.get_secret_value(),
                 "expires_at": self.expires_at,
                 "identity": self.identity.model_dump(mode="json"),
+                "refresh_pending": self.refresh_pending,
             }
         )
 
@@ -150,8 +196,9 @@ async def iam_request(
     *,
     form: dict[str, str] | None = None,
     params: dict[str, str | int] | None = None,
+    json_body: dict[str, str] | None = None,
 ) -> object:
-    """调用固定 IAM 地址，按 OAuth 与目录接口区分凭据。"""
+    """调用固定 IAM 地址；区分未消费拒绝与未知结果，错误中不包含上游正文。"""
     oauth = path in ("/oauth2/token", "/oauth2/introspect", "/oauth2/revoke")
     auth = httpx.BasicAuth(config.client_id, config.client_secret.get_secret_value()) if oauth else None
     headers = (
@@ -163,7 +210,7 @@ async def iam_request(
         }
     )
     try:
-        async with httpx.AsyncClient(timeout=config.timeout_seconds, trust_env=False) as client:
+        async with _iam_request_client() as client:
             response = await client.request(
                 method,
                 config.base_url.rstrip("/") + path,
@@ -171,9 +218,31 @@ async def iam_request(
                 headers=headers,
                 data=form,
                 params=params,
+                json=json_body,
+                timeout=config.timeout_seconds,
             )
-            if response.status_code in (429, 503):
-                raise iam_failure(response.status_code, "iam_retryable", "企业身份服务繁忙，请稍后重试")
+            if response.status_code == 429:
+                raise iam_failure(429, "iam_retryable", "企业身份服务繁忙，请稍后重试")
+            if path == "/user-keys/default/read" and response.status_code == 403:
+                raise iam_failure(
+                    403, "iam_default_key_denied", "无权获取用户默认 Key，请联系管理员检查子系统准入及默认 Key 开关"
+                )
+            if oauth and response.is_error:
+                try:
+                    failure = response.json()
+                except ValueError:
+                    failure = None
+                if isinstance(failure, dict):
+                    error = failure.get("error")
+                    code = failure.get("code")
+                    if response.status_code == 400 and error == "invalid_grant":
+                        raise iam_failure(401, "iam_invalid_grant", "企业登录凭据已失效，请重新登录")
+                    if (response.status_code == 401 and error == "invalid_client") or (
+                        response.status_code == 400 and error in ("invalid_request", "unauthorized_client")
+                    ):
+                        raise iam_failure(503, "iam_client_rejected", "企业身份接入配置异常，请联系管理员")
+                    if response.status_code == 503 and error == "server_error" and code == 50001:
+                        raise iam_failure(503, "iam_retryable", "企业身份服务繁忙，请稍后重试")
             response.raise_for_status()
             body = response.json()
     except (httpx.HTTPError, ValueError):
@@ -181,6 +250,56 @@ async def iam_request(
     if not isinstance(body, dict) or body.get("code") != 0 or "data" not in body:
         raise iam_failure(503, "iam_invalid_response", "企业身份服务返回异常，请联系管理员")
     return body["data"]
+
+
+def _new_iam_http_client() -> httpx.AsyncClient:
+    """服务间请求不接收 Cookie，连接复用不共享用户会话。"""
+    cookies = CookieJar(policy=DefaultCookiePolicy(allowed_domains=()))
+    return httpx.AsyncClient(trust_env=False, cookies=cookies)
+
+
+@asynccontextmanager
+async def _iam_request_client():
+    """API 复用已注册连接池；独立 worker 调用拥有单次客户端。"""
+    client = _http_clients.get(get_running_loop())
+    if client is not None:
+        yield client
+    else:
+        async with _new_iam_http_client() as owned_client:
+            yield owned_client
+
+
+async def read_user_default_key(user: User, config: IAMConfig) -> dict[str, str]:
+    """兼容既有知识库凭据接口；企业 MCP 的 Authorization 由管理员配置。"""
+    authorization = config.knowledge_authorization.get_secret_value().strip()
+    if not authorization:
+        raise iam_failure(503, "iam_knowledge_unconfigured", "知识库接入配置缺失，请联系管理员")
+    return {"key": await read_user_default_api_key(user, config), "authorization": authorization}
+
+
+async def read_user_default_api_key(user: User, config: IAMConfig) -> str:
+    """为已认证的 IAM 本人取回默认 Key，不缓存、持久化或依赖 MCP 管理凭据。"""
+    if not config.enabled or not user.uid.startswith("iam_"):
+        raise iam_failure(403, "iam_login_required", "请先完成企业统一登录")
+    try:
+        user_id = UUID(user.uid.removeprefix("iam_"))
+    except ValueError:
+        raise iam_failure(403, "iam_identity_invalid", "企业登录身份无效，请重新登录") from None
+    data = await iam_request(config, "POST", "/user-keys/default/read", json_body={"user_id": str(user_id)})
+    if not isinstance(data, dict):
+        raise iam_failure(503, "iam_invalid_response", "默认 Key 响应无效，请联系管理员")
+    key = data.get("key")
+    if (
+        data.get("user_id") != str(user_id)
+        or data.get("tenant_id") != config.tenant_id
+        or data.get("is_default") is not True
+        or not isinstance(key, str)
+        or len(key) != 71
+        or not key.startswith("aimkey_")
+        or any(char not in "0123456789abcdef" for char in key[7:])
+    ):
+        raise iam_failure(503, "iam_invalid_response", "默认 Key 响应无效，请联系管理员")
+    return key
 
 
 async def require_iam_access(identity: IAMIdentity, config: IAMConfig) -> None:
@@ -254,53 +373,21 @@ def session_from_tokens(data: object, config: IAMConfig) -> IAMSession:
 
 
 async def get_iam_identity(session_id: str, config: IAMConfig) -> IAMIdentity:
-    """读取服务端会话，按需串行续期并逐请求自省。"""
+    """共用服务端会话单飞续期；凭据持久化后逐请求自省，未知提交禁止重放。"""
     redis = await get_async_redis_client()
     key = "iam:session:" + session_id
-    raw = await redis.get(key)
-    if not raw:
-        raise iam_failure(401, "iam_session_expired", "企业登录已过期，请重新登录")
     try:
-        session = IAMSession.model_validate_json(raw)
-    except ValidationError:
-        raise iam_failure(401, "iam_session_invalid", "企业登录状态异常，请重新登录") from None
-    if session.expires_at <= time.time() + 10:
-        async with redis.lock("iam:refresh:" + session_id, timeout=30, blocking_timeout=10):
-            raw = await redis.get(key)
-            if not raw:
-                raise iam_failure(401, "iam_session_expired", "企业登录已过期，请重新登录")
-            try:
-                session = IAMSession.model_validate_json(raw)
-            except ValidationError:
-                raise iam_failure(401, "iam_session_invalid", "企业登录状态异常，请重新登录") from None
-            if session.expires_at <= time.time() + 10:
-                try:
-                    result = await iam_request(
-                        config,
-                        "POST",
-                        "/oauth2/token",
-                        form={
-                            "grant_type": "refresh_token",
-                            "refresh_token": session.refresh_token.get_secret_value(),
-                        },
-                    )
-                except HTTPException as error:
-                    if isinstance(error.detail, dict) and error.detail.get("code") == "iam_retryable":
-                        raise
-                    await redis.delete(key)
-                    raise iam_failure(401, "iam_refresh_failed", "企业登录续期未完成，请重新登录") from None
-                refreshed = session_from_tokens(result, config)
-                if (refreshed.identity.user_id, refreshed.identity.tenant_id, refreshed.identity.emp_id) != (
-                    session.identity.user_id,
-                    session.identity.tenant_id,
-                    session.identity.emp_id,
-                ):
-                    raise iam_failure(401, "iam_identity_changed", "企业登录身份发生变化，请重新登录")
-                ttl = await redis.ttl(key)
-                if ttl <= 0:
-                    raise iam_failure(401, "iam_session_expired", "企业登录已过期，请重新登录")
-                await redis.set(key, refreshed.to_redis_json(), ex=ttl, xx=True)
-                session = refreshed
+        _, session = await _read_iam_session(redis, key)
+        if session.refresh_pending or session.expires_at <= time.time() + 10:
+            # 租约随网络超时扩展；提交标记在租约超期后仍阻止重放。
+            lease = max(30, config.timeout_seconds * 4 + 10)
+            async with redis.lock("iam:refresh:" + session_id, timeout=lease, blocking_timeout=lease):
+                session = await _refresh_iam_session(redis, key, config)
+    except LockError:
+        raise iam_failure(503, "iam_refresh_busy", "企业登录正在续期，请稍后重试") from None
+    except RedisError:
+        logger.error("IAM session storage unavailable; protected requests stopped")
+        raise iam_failure(503, "iam_session_store_unavailable", "企业登录状态存储暂不可用，请稍后重试") from None
     data = await iam_request(
         config,
         "POST",
@@ -322,6 +409,74 @@ async def get_iam_identity(session_id: str, config: IAMConfig) -> IAMIdentity:
     return identity
 
 
+async def _read_iam_session(redis: Redis, key: str) -> tuple[str, IAMSession]:
+    """读取共享会话，缺失或损坏时拒绝使用凭据。"""
+    raw = await redis.get(key)
+    if not raw:
+        raise iam_failure(401, "iam_session_expired", "企业登录已过期，请重新登录")
+    try:
+        return raw, IAMSession.model_validate_json(raw)
+    except ValidationError:
+        raise iam_failure(401, "iam_session_invalid", "企业登录状态异常，请重新登录") from None
+
+
+async def _refresh_iam_session(redis: Redis, key: str, config: IAMConfig) -> IAMSession:
+    """持锁后重读并原子标记提交；未知结果、取消和写入失败保留标记直到重新 SSO。"""
+    raw, session = await _read_iam_session(redis, key)
+    if session.refresh_pending:
+        logger.warning("IAM refresh outcome unknown; refusing replay and requiring SSO")
+        raise iam_failure(401, "iam_refresh_failed", "企业登录续期结果未确认，请重新登录")
+    if session.expires_at > time.time() + 10:
+        return session
+    pending = session.model_copy(update={"refresh_pending": True}).to_redis_json()
+    if not await redis.eval(_REPLACE_SESSION, 1, key, raw, pending):
+        raise iam_failure(503, "iam_session_changed", "企业登录状态已变化，请稍后重试")
+    try:
+        result = await iam_request(
+            config,
+            "POST",
+            "/oauth2/token",
+            form={"grant_type": "refresh_token", "refresh_token": session.refresh_token.get_secret_value()},
+        )
+    except HTTPException as error:
+        current, latest = await _read_iam_session(redis, key)
+        if current != pending:
+            if (
+                not latest.refresh_pending
+                and latest.refresh_token != session.refresh_token
+                and latest.expires_at > time.time() + 10
+                and (latest.identity.user_id, latest.identity.tenant_id, latest.identity.emp_id)
+                == (session.identity.user_id, session.identity.tenant_id, session.identity.emp_id)
+            ):
+                return latest
+            raise iam_failure(503, "iam_session_changed", "企业登录状态已变化，请稍后重试") from None
+        code = error.detail.get("code") if isinstance(error.detail, dict) else None
+        logger.warning(
+            "IAM refresh rejected: category=%s",
+            code if code in ("iam_retryable", "iam_client_rejected", "iam_invalid_grant") else "unknown",
+        )
+        if code in ("iam_retryable", "iam_client_rejected"):
+            if not await redis.eval(_REPLACE_SESSION, 1, key, pending, raw):
+                raise iam_failure(503, "iam_session_changed", "企业登录状态已变化，请稍后重试") from None
+            raise
+        if code == "iam_invalid_grant":
+            if not await redis.eval(_REPLACE_SESSION, 1, key, pending, ""):
+                raise iam_failure(503, "iam_session_changed", "企业登录状态已变化，请稍后重试") from None
+        raise iam_failure(401, "iam_refresh_failed", "企业登录续期未完成，请重新登录") from None
+    refreshed = session_from_tokens(result, config)
+    if refreshed.refresh_token == session.refresh_token:
+        raise iam_failure(503, "iam_invalid_response", "企业身份服务未轮换刷新凭据，请重新登录")
+    if (refreshed.identity.user_id, refreshed.identity.tenant_id, refreshed.identity.emp_id) != (
+        session.identity.user_id,
+        session.identity.tenant_id,
+        session.identity.emp_id,
+    ):
+        raise iam_failure(401, "iam_identity_changed", "企业登录身份发生变化，请重新登录")
+    if not await redis.eval(_REPLACE_SESSION, 1, key, pending, refreshed.to_redis_json()):
+        raise iam_failure(503, "iam_session_changed", "企业登录续期未能保存，请稍后重试")
+    return refreshed
+
+
 async def synchronize_iam_user(identity: IAMIdentity, db: AsyncSession, config: IAMConfig) -> User:
     """使用稳定 IAM UUID 绑定本地业务用户，提交角色与部门投影。"""
     department_name = "IAM 企业成员"
@@ -338,7 +493,8 @@ async def synchronize_iam_user(identity: IAMIdentity, db: AsyncSession, config: 
         raise iam_failure(409, "iam_department_conflict", "IAM 部门映射冲突，请联系管理员")
     uid = "iam_" + identity.user_id.hex
     username = f"{identity.emp_name or identity.emp_id} · {identity.user_id}"
-    user = (await db.execute(select(User).where(User.uid == uid).with_for_update())).scalar_one_or_none()
+    user_query = select(User).where(User.uid == uid).with_for_update().execution_options(populate_existing=True)
+    user = (await db.execute(user_query)).scalar_one_or_none()
     if user is None:
         await db.execute(
             insert(User)
@@ -352,7 +508,7 @@ async def synchronize_iam_user(identity: IAMIdentity, db: AsyncSession, config: 
             )
             .on_conflict_do_nothing(index_elements=[User.uid])
         )
-        user = (await db.execute(select(User).where(User.uid == uid).with_for_update())).scalar_one()
+        user = (await db.execute(user_query)).scalar_one()
     if user.is_deleted:
         raise iam_failure(403, "iam_local_account_disabled", "当前蓝鲸账号已停用，请联系管理员")
     user.role = identity.role
@@ -416,10 +572,12 @@ async def get_iam_device_session(secret: str) -> str:
 
 
 async def validate_iam_api_user(user: User, db: AsyncSession, config: IAMConfig, secret: str) -> User:
-    """设备请求通过绑定的 IAM 会话实时自省身份与准入。"""
+    """释放设备凭据查询事务后，自省身份并同步本地准入。"""
+    expected_uid = user.uid
+    await db.commit()
     session_id = await get_iam_device_session(secret)
     identity = await get_iam_identity(session_id, config)
-    if user.uid != "iam_" + identity.user_id.hex:
+    if expected_uid != "iam_" + identity.user_id.hex:
         raise iam_failure(401, "iam_identity_invalid", "设备登录身份不一致，请重新登录")
     return await synchronize_iam_user(identity, db, config)
 

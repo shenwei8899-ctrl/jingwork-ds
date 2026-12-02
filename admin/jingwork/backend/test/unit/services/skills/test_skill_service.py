@@ -111,6 +111,14 @@ class _UnitOfWork:
         pass
 
 
+class _InMemorySkillRepository(RealSkillRepository):
+    """文件用例使用内存索引，事务语义由集成测试验证。"""
+
+    async def set_desktop_metadata(self, item, metadata):
+        item.desktop_metadata = metadata
+        return item
+
+
 @pytest.fixture(autouse=True)
 def _isolated_skill_storage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """每个 Skill unit 使用独立的显式存储域。"""
@@ -225,7 +233,7 @@ async def test_list_visible_skills_for_management_includes_owned_disabled_and_en
         ),
     ]
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -258,7 +266,7 @@ async def test_locked_shared_list_only_locks_visible_rows_and_rechecks_permissio
     )
     locked_ids = []
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -333,7 +341,7 @@ async def test_management_readable_skill_allows_manageable_disabled_and_enabled_
     skill: Skill,
     operator: User,
 ):
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -363,7 +371,7 @@ async def test_management_readable_skill_allows_disabled_user_shared_manager(mon
         },
     )
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -393,7 +401,7 @@ async def test_runtime_access_still_excludes_disabled_shared_skill(monkeypatch: 
         },
     )
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -446,7 +454,7 @@ async def test_normal_user_confirm_skill_draft_rejects_wider_share_scope(
     share_config: dict,
 ):
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -564,6 +572,23 @@ def test_parse_skill_markdown_supports_display_name_with_slug():
 def test_parse_skill_markdown_requires_frontmatter():
     with pytest.raises(ValueError, match="frontmatter"):
         svc.parse_skill_markdown("# missing")
+
+
+def test_parse_skill_markdown_derives_slug_from_underscored_name():
+    content = "---\nname: jwsales_geo_lead_miner\ndescription: GEO lead discovery\n---\n# GEO\n"
+
+    slug, name, _description, meta = svc.parse_skill_markdown(content)
+
+    assert slug == "jwsales-geo-lead-miner"
+    assert name == "jwsales_geo_lead_miner"
+    assert meta["name"] == name
+
+
+def test_parse_skill_markdown_rejects_underscores_in_explicit_slug():
+    content = "---\nname: GEO\nslug: geo_lead\ndescription: GEO lead discovery\n---\n"
+
+    with pytest.raises(ValueError, match=r"frontmatter\.slug 必须是小写字母"):
+        svc.parse_skill_markdown(content)
 
 
 @pytest.fixture
@@ -1107,7 +1132,7 @@ def test_shared_skill_path_blocks_traversal():
 @pytest.mark.asyncio
 async def test_skill_upload_prepare_confirm_rewrites_conflicting_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         existing_slugs = {"demo"}
         created_item: Skill | None = None
 
@@ -1150,12 +1175,14 @@ async def test_skill_upload_prepare_confirm_rewrites_conflicting_name(tmp_path: 
     assert FakeRepo.created_item.slug == "demo-v2"
     skill_md = (tmp_path / "skill-sources/shared" / "demo-v2" / "SKILL.md").read_text(encoding="utf-8")
     assert "name: demo-v2" in skill_md
+    assert FakeRepo.created_item.desktop_metadata["available"] is True
+    assert "name: demo-v2" in FakeRepo.created_item.desktop_metadata["package"]["frontmatter"]
 
 
 @pytest.mark.asyncio
 async def test_skill_zip_import_uses_skill_md_name_not_zip_or_root_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         created_item: Skill | None = None
 
         def __init__(self, _db):
@@ -1199,11 +1226,11 @@ async def test_skill_zip_import_uses_skill_md_name_not_zip_or_root_dir(tmp_path:
 
 
 @pytest.mark.asyncio
-async def test_skill_zip_import_validates_skill_md_name_not_zip_filename(
+async def test_skill_zip_import_normalizes_skill_md_name_without_rejecting_upload(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1218,20 +1245,28 @@ async def test_skill_zip_import_validates_skill_md_name_not_zip_filename(
         }
     )
 
-    with pytest.raises(ValueError, match="SKILL.md frontmatter.name 必须是小写字母/数字/短横线"):
-        await draft_service.create_uploaded_skill_draft(
-            filename="valid-archive.zip",
-            file_bytes=zip_bytes,
-            operator=_user("root"),
-        )
+    draft = await draft_service.create_uploaded_skill_draft(
+        filename="valid-archive.zip",
+        file_bytes=zip_bytes,
+        operator=_user("root"),
+    )
+    assert draft["items"][0]["name"] == "invalid--skill"
+    assert draft["items"][0]["slug"] == "invalid-skill"
 
 
+@pytest.mark.parametrize(
+    ("display_name", "slug_line", "expected_slug"),
+    [
+        ("Word / DOCX", "slug: word-docx\n", "word-docx"),
+        ("jwsales_geo_lead_miner", "", "jwsales-geo-lead-miner"),
+    ],
+)
 @pytest.mark.asyncio
 async def test_skill_zip_import_uses_frontmatter_slug_and_keeps_display_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, display_name: str, slug_line: str, expected_slug: str
 ):
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         created_item: Skill | None = None
 
         def __init__(self, _db):
@@ -1251,8 +1286,8 @@ async def test_skill_zip_import_uses_frontmatter_slug_and_keeps_display_name(
         {
             "Word Skill/SKILL.md": (
                 "---\n"
-                "name: Word / DOCX\n"
-                "slug: word-docx\n"
+                f"name: {display_name}\n"
+                f"{slug_line}"
                 "version: 1.0.2\n"
                 "homepage: https://clawic.com/skills/word-docx\n"
                 "description: Create, inspect, and edit Microsoft Word documents.\n"
@@ -1277,20 +1312,23 @@ async def test_skill_zip_import_uses_frontmatter_slug_and_keeps_display_name(
         operator=operator,
     )
 
-    assert draft["items"][0]["slug"] == "word-docx"
-    assert draft["items"][0]["name"] == "Word / DOCX"
+    assert draft["items"][0]["slug"] == expected_slug
+    assert draft["items"][0]["name"] == display_name
     assert results[0]["success"] is True
-    assert results[0]["slug"] == "word-docx"
-    assert FakeRepo.created_item.slug == "word-docx"
-    assert FakeRepo.created_item.name == "Word / DOCX"
+    assert results[0]["slug"] == expected_slug
+    assert FakeRepo.created_item.slug == expected_slug
+    assert FakeRepo.created_item.name == display_name
+    saved = (tmp_path / "skill-sources/shared" / expected_slug / "SKILL.md").read_text(encoding="utf-8")
+    assert svc.parse_skill_markdown(saved)[:2] == (expected_slug, display_name)
 
 
+@pytest.mark.parametrize("slug_line", ["slug: word-docx\n", ""])
 @pytest.mark.asyncio
 async def test_skill_zip_import_rewrites_conflicting_slug_not_display_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, slug_line: str
 ):
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         existing_slugs = {"word-docx"}
         created_item: Skill | None = None
 
@@ -1312,8 +1350,8 @@ async def test_skill_zip_import_rewrites_conflicting_slug_not_display_name(
         {
             "Word Skill/SKILL.md": (
                 "---\n"
-                "name: Word / DOCX\n"
-                "slug: word-docx\n"
+                f"name: {'Word / DOCX' if slug_line else 'word_docx'}\n"
+                f"{slug_line}"
                 "description: Create, inspect, and edit Microsoft Word documents.\n"
                 "---\n"
                 "# Word / DOCX\n"
@@ -1336,16 +1374,18 @@ async def test_skill_zip_import_rewrites_conflicting_slug_not_display_name(
 
     assert results[0]["slug"] == "word-docx-v2"
     assert results[0]["success"] is True
-    assert FakeRepo.created_item.name == "Word / DOCX"
+    expected_name = "Word / DOCX" if slug_line else "word_docx"
+    assert FakeRepo.created_item.name == expected_name
     skill_md = (tmp_path / "skill-sources/shared" / "word-docx-v2" / "SKILL.md").read_text(encoding="utf-8")
-    assert "name: Word / DOCX" in skill_md
+    assert f"name: {expected_name}\n" in skill_md
     assert "slug: word-docx-v2" in skill_md
+    assert svc.parse_skill_markdown(skill_md)[:2] == ("word-docx-v2", expected_name)
 
 
 @pytest.mark.asyncio
 async def test_skill_md_prepare_confirm_creates_single_file_skill(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         created_item: Skill | None = None
 
         def __init__(self, _db):
@@ -1471,7 +1511,7 @@ async def test_init_builtin_skills_create_missing(tmp_path: Path, monkeypatch: p
 
     monkeypatch.setattr(svc, "BUILTIN_SKILLS_DIR", source_dir.parent)
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         created_payload: dict | None = None
 
         def __init__(self, _db):
@@ -1492,6 +1532,7 @@ async def test_init_builtin_skills_create_missing(tmp_path: Path, monkeypatch: p
     assert len(items) == 1
     assert items[0].slug == "reporter"
     assert FakeRepo.created_payload["source_type"] == "builtin"
+    assert items[0].desktop_metadata == {"available": False, "unavailableReason": "backend-runtime"}
     assert FakeRepo.created_payload["share_config"] == svc.BUILTIN_SKILL_SHARE_CONFIG
     assert FakeRepo.created_payload["enabled"] is True
     assert FakeRepo.created_payload["created_by"] == "system"
@@ -1547,7 +1588,7 @@ async def test_init_builtin_skills_updates_existing_record_and_preserves_disable
 
     captured: dict[str, object] = {}
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1603,6 +1644,7 @@ async def test_init_builtin_skills_updates_existing_record_and_preserves_disable
 
     assert len(items) == 1
     assert items[0].enabled is False
+    assert items[0].desktop_metadata == {"available": False, "unavailableReason": "backend-runtime"}
     assert items[0].version == "1.0.1"
     assert (target_dir / "prompt.md").read_text(encoding="utf-8") == "new builtin content"
     assert captured["metadata"] == {
@@ -1647,7 +1689,7 @@ async def test_init_builtin_skills_rejects_non_builtin_conflict(tmp_path: Path, 
         ],
     )
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1676,7 +1718,7 @@ async def test_update_skill_enabled_allows_builtin(monkeypatch: pytest.MonkeyPat
         assert slug == "reporter"
         return builtin_item
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1711,7 +1753,7 @@ async def test_skill_node_mutations_lock_skill_row(tmp_path: Path, monkeypatch: 
     )
     locked_reads = []
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1772,7 +1814,7 @@ async def test_delete_skills_batch_ok(tmp_path: Path, monkeypatch: pytest.Monkey
     db_items = {"skill-a": item_a, "skill-b": item_b}
     deleted_slugs = []
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1830,7 +1872,7 @@ async def test_delete_skill_commits_database_before_removing_trash(tmp_path: Pat
         async def commit(self) -> None:
             events.append("commit")
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1911,7 +1953,7 @@ async def test_personal_skill_overrides_shared_skill_and_drops_dependencies(
         skill_dependencies=["base"],
     )
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 
@@ -1969,7 +2011,7 @@ async def test_skill_cards_keep_shadowed_shared_item_for_management(
         share_config={"version": 2, "read_scope": None, "manage_scope": None},
     )
 
-    class FakeRepo(RealSkillRepository):
+    class FakeRepo(_InMemorySkillRepository):
         def __init__(self, _db):
             pass
 

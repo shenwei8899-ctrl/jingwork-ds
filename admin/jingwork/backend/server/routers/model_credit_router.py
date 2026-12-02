@@ -15,7 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from server.utils.auth_middleware import get_admin_user, get_db, get_required_user
-from yuxi.models.chat import load_chat_model
+from yuxi.models.chat import ModelCapabilityError, load_chat_model
+from yuxi.services.openai_completion import completion_parameters, completion_message, completion_usage
 from yuxi.models.providers.cache import model_cache
 from yuxi.repositories.model_credit_repository import ModelCreditRepository
 from yuxi.services.model_credit_service import call_view, current_period, effective_policy, settle_call
@@ -111,7 +112,10 @@ async def update_policy(
     if data.get("enabled"):
         spec = data.get("default_model")
         info = model_cache.get_model_info(spec) if spec else None
-        if not info or not info.api_key or not info.api_key.isascii() or any(c.isspace() for c in info.api_key):
+        if not info or (
+            info.extra.get("chat_api_key_source") != "user_default"
+            and (not info.api_key or not info.api_key.isascii() or any(c.isspace() for c in info.api_key))
+        ):
             raise HTTPException(422, "启用前请配置有效默认模型及供应商密钥")
         if not (data.get("prices") or {}).get(spec):
             raise HTTPException(422, "启用前请填写默认模型价格")
@@ -134,6 +138,7 @@ async def desktop_completion(
     body: dict[str, Any], user: User = Depends(get_required_user), db: AsyncSession = Depends(get_db)
 ):
     """桌面仅提交消息和工具，执行模型由当前账号管理员策略决定。"""
+    options = completion_parameters(body)
     policy = await effective_policy(str(user.uid), db)
     requested = body.get("model")
     spec = requested if requested and requested != "managed" else policy["default_model"]
@@ -141,7 +146,7 @@ async def desktop_completion(
         raise HTTPException(503, "管理员尚未配置企业模型")
     if policy["managed"] and spec not in (policy.get("allowed_models") or [policy["default_model"]]):
         raise HTTPException(403, "当前账号无权使用所选企业模型")
-    model = load_chat_model(spec, uid=str(user.uid))
+    model = load_chat_model(spec, uid=str(user.uid), **options)
     tools = body.get("tools")
     if tools:
         model = model.bind_tools(tools, tool_choice=body.get("tool_choice"))
@@ -154,10 +159,12 @@ async def desktop_completion(
         iterator = model.astream(messages)
         try:
             first = await anext(iterator)
+        except ModelCapabilityError as error:
+            raise HTTPException(422, str(error)) from error
         except APIStatusError as error:
             raise HTTPException(
                 403 if error.status_code == 401 else error.status_code,
-                f"企业模型调用失败（{spec}），请检查服务商套餐、模型授权或后台密钥",
+                f"企业模型调用失败（{spec}），请检查当前调用凭据的模型授权、Key 状态或服务商套餐",
             ) from error
         except StopAsyncIteration as error:
             raise HTTPException(502, "模型未返回内容") from error
@@ -170,17 +177,9 @@ async def desktop_completion(
                 chunk = first
                 while True:
                     aggregate = chunk if aggregate is None else aggregate + chunk
-                    delta = {"content": chunk.content}
-                    if chunk.tool_call_chunks:
-                        delta["tool_calls"] = [
-                            {
-                                "index": call.get("index", 0),
-                                "id": call.get("id"),
-                                "type": "function",
-                                "function": {"name": call.get("name"), "arguments": call.get("args", "")},
-                            }
-                            for call in chunk.tool_call_chunks
-                        ]
+                    delta = completion_message(chunk, stream=True)
+                    if chunk is first:
+                        delta["role"] = "assistant"
                     item = {
                         "id": reply_id,
                         "created": created,
@@ -195,22 +194,16 @@ async def desktop_completion(
                     except StopAsyncIteration:
                         break
                 actual = aggregate.usage_metadata if aggregate is not None else None
-                item["choices"] = [
-                    {"index": 0, "delta": {}, "finish_reason": "tool_calls" if aggregate.tool_calls else "stop"}
-                ]
-                item["usage"] = (
-                    {
-                        "prompt_tokens": actual["input_tokens"],
-                        "completion_tokens": actual["output_tokens"],
-                        "total_tokens": actual["total_tokens"],
-                        "prompt_tokens_details": {
-                            "cached_tokens": (actual.get("input_token_details") or {}).get("cache_read", 0)
-                        },
-                    }
-                    if actual
-                    else None
+                finish = aggregate.response_metadata.get("finish_reason") or (
+                    "tool_calls" if aggregate.tool_calls else "stop"
                 )
+                item["choices"] = [{"index": 0, "delta": {}, "finish_reason": finish}]
+                item["usage"] = None
                 yield "data: " + json.dumps(item) + "\n\n"
+                if (body.get("stream_options") or {}).get("include_usage"):
+                    item["choices"] = []
+                    item["usage"] = completion_usage(actual)
+                    yield "data: " + json.dumps(item) + "\n\n"
                 yield "data: [DONE]\n\n"
             finally:
                 await iterator.aclose()
@@ -218,35 +211,28 @@ async def desktop_completion(
         return StreamingResponse(chunks(), media_type="text/event-stream")
     try:
         result = await model.ainvoke(messages)
+    except ModelCapabilityError as error:
+        raise HTTPException(422, str(error)) from error
     except APIStatusError as error:
         raise HTTPException(
             403 if error.status_code == 401 else error.status_code,
-            f"企业模型调用失败（{spec}），请检查服务商套餐、模型授权或后台密钥",
+            f"企业模型调用失败（{spec}），请检查当前调用凭据的模型授权、Key 状态或服务商套餐",
         ) from error
-    data = {"role": "assistant", "content": result.content}
-    if result.tool_calls:
-        data["tool_calls"] = [
-            {
-                "id": call["id"],
-                "type": "function",
-                "function": {"name": call["name"], "arguments": json.dumps(call["args"], ensure_ascii=False)},
-            }
-            for call in result.tool_calls
-        ]
-    usage = result.usage_metadata or {}
+    data = completion_message(result)
     reply = {
         "id": "chatcmpl-" + uuid4().hex,
         "object": "chat.completion",
         "created": int(time.time()),
         "model": spec,
-        "choices": [{"index": 0, "message": data, "finish_reason": "tool_calls" if result.tool_calls else "stop"}],
-        "usage": {
-            "prompt_tokens": usage.get("input_tokens", 0),
-            "completion_tokens": usage.get("output_tokens", 0),
-            "total_tokens": usage.get("total_tokens", 0),
-        }
-        if usage
-        else None,
+        "choices": [
+            {
+                "index": 0,
+                "message": data,
+                "finish_reason": result.response_metadata.get("finish_reason")
+                or ("tool_calls" if result.tool_calls else "stop"),
+            }
+        ],
+        "usage": completion_usage(result.usage_metadata),
     }
     return reply
 

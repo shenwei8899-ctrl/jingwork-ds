@@ -132,6 +132,11 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresAdmin: true },
       children: [
         {
+          path: 'mcp/:slug',
+          name: 'ExtensionMcpDetail',
+          component: () => import('../components/extensions/McpDetailView.vue')
+        },
+        {
           path: 'knowledgebase/:kbId',
           name: 'ExtensionKnowledgeBaseDetail',
           component: () => import('../views/DataBaseInfoView.vue')

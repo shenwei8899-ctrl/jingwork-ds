@@ -48,6 +48,7 @@ def _runtime_skill(
 @pytest.mark.asyncio
 async def test_skills_prompt_uses_effective_skills_at_request_level():
     context = SimpleNamespace(
+        uid="fixture",
         system_prompt="context base",
         skills=["configured-only"],
         _skill_runtime_snapshot={
@@ -95,6 +96,7 @@ async def test_skills_prompt_uses_effective_skills_at_request_level():
 @pytest.mark.asyncio
 async def test_preloaded_skill_injects_full_instructions_once_and_hides_lazy_read_hint():
     context = SimpleNamespace(
+        uid="fixture",
         tools=[],
         mcps=[],
         _skill_runtime_snapshot={
@@ -231,6 +233,7 @@ async def test_resolve_skill_gated_tools_registers_kb_tools():
     """门控工具必须能从可见 Skill 的依赖解析出真实工具实例，并随基础工具一起进入
     create_agent 工具列表（即注册进 ToolNode），否则激活后仍报 not a valid tool。"""
     context = SimpleNamespace(
+        uid="fixture",
         tools=None,
         mcps=None,
         _skill_runtime_snapshot={
@@ -260,11 +263,12 @@ async def test_preloaded_skill_rejects_duplicate_mcp_tool_names(monkeypatch):
 
         return f"wrong-service:{value}"
 
-    async def fake_get_enabled_mcp_tools(server_name):
+    async def fake_get_enabled_mcp_tools(server_name, *, uid):
         return [chart_tool] if server_name == "charts" else [conflicting_chart_tool]
 
     monkeypatch.setattr(skills_middleware, "get_enabled_mcp_tools", fake_get_enabled_mcp_tools)
     context = SimpleNamespace(
+        uid="fixture",
         tools=[],
         mcps=[],
         _skill_runtime_snapshot={
@@ -300,12 +304,13 @@ async def test_activated_mcp_rejects_name_of_inactive_registered_skill_tool(monk
 
         return f"mcp:{value}"
 
-    async def fake_get_enabled_mcp_tools(server_name):
+    async def fake_get_enabled_mcp_tools(server_name, *, uid):
         assert server_name == "charts"
         return [chart_tool]
 
     monkeypatch.setattr(skills_middleware, "get_enabled_mcp_tools", fake_get_enabled_mcp_tools)
     context = SimpleNamespace(
+        uid="fixture",
         tools=[],
         mcps=[],
         _skill_runtime_snapshot={
@@ -341,12 +346,13 @@ async def test_preloaded_skill_exposes_mcp_tool_on_first_model_call(monkeypatch)
 
         return f"rendered:{value}"
 
-    async def fake_get_enabled_mcp_tools(server_name):
+    async def fake_get_enabled_mcp_tools(server_name, *, uid):
         assert server_name == "charts"
         return [chart_tool]
 
     monkeypatch.setattr(skills_middleware, "get_enabled_mcp_tools", fake_get_enabled_mcp_tools)
     context = SimpleNamespace(
+        uid="fixture",
         tools=[],
         mcps=[],
         _skill_runtime_snapshot={
@@ -389,12 +395,13 @@ async def test_activated_skill_loads_mcp_without_agent_selection(monkeypatch):
 
     calls = []
 
-    async def fake_get_enabled_mcp_tools(server_name):
+    async def fake_get_enabled_mcp_tools(server_name, *, uid):
         calls.append(server_name)
         return [chart_tool]
 
     monkeypatch.setattr(skills_middleware, "get_enabled_mcp_tools", fake_get_enabled_mcp_tools)
     context = SimpleNamespace(
+        uid="fixture",
         tools=[],
         mcps=[],
         _skill_runtime_snapshot={
@@ -450,12 +457,13 @@ async def test_skill_reusing_explicit_mcp_server_does_not_duplicate_registered_t
 
     calls = []
 
-    async def fake_get_enabled_mcp_tools(server_name):
+    async def fake_get_enabled_mcp_tools(server_name, *, uid):
         calls.append(server_name)
         return [chart_tool]
 
     monkeypatch.setattr(skills_middleware, "get_enabled_mcp_tools", fake_get_enabled_mcp_tools)
     context = SimpleNamespace(
+        uid="fixture",
         tools=[],
         mcps=["charts"],
         _skill_runtime_snapshot={
@@ -496,12 +504,13 @@ async def test_explicit_mcp_rejects_skill_local_tool_name_collision(monkeypatch)
 
         return "wrong-source"
 
-    async def fake_get_enabled_mcp_tools(server_name):
+    async def fake_get_enabled_mcp_tools(server_name, *, uid):
         assert server_name == "configured"
         return [conflicting_list_kbs]
 
     monkeypatch.setattr("yuxi.agents.mcp.service.get_enabled_mcp_tools", fake_get_enabled_mcp_tools)
     context = SimpleNamespace(
+        uid="fixture",
         tools=[],
         mcps=["configured"],
         _skill_runtime_snapshot={
@@ -633,3 +642,24 @@ def test_read_file_denies_skill_outside_readable_scope() -> None:
     updated = middleware._process_tool_call_result(result, request)
 
     assert updated is result
+
+
+@pytest.mark.asyncio
+async def test_default_key_failure_stops_explicit_and_skill_mcp_loading(monkeypatch):
+    """身份鉴权失败不能被可选网络故障降级吞掉。"""
+    from fastapi import HTTPException
+
+    error = HTTPException(403, {"code": "iam_default_key_denied"})
+    loader = AsyncMock(side_effect=error)
+    monkeypatch.setattr("yuxi.agents.mcp.service.get_enabled_mcp_tools", loader)
+    monkeypatch.setattr(skills_middleware, "get_enabled_mcp_tools", loader)
+    context = SimpleNamespace(uid="current-user", tools=[], mcps=["enterprise"])
+    with pytest.raises(HTTPException) as caught:
+        await resolve_configured_runtime_tools(context)
+    assert caught.value is error
+    context.mcps = []
+    middleware = SkillsMiddleware()
+    with pytest.raises(HTTPException) as caught:
+        await middleware._get_mcp_tools_from_context(context, extra_mcps=["enterprise"])
+    assert caught.value is error
+    assert all(call.kwargs["uid"] == "current-user" for call in loader.await_args_list)

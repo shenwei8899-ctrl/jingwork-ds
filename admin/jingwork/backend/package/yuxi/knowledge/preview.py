@@ -84,7 +84,7 @@ async def _read_office_pdf_preview(
     original_path: str,
 ) -> bytes:
     minio_client = get_minio_client()
-    bucket_name = minio_client.KB_BUCKETS["parsed"]
+    bucket_name = minio_client.get_kb_bucket("parsed")
     object_name = f"{kb_id}/preview/{file_id}.pdf"
     if await minio_client.astat_file(bucket_name, object_name) is not None:
         return await minio_client.adownload_file(bucket_name, object_name)

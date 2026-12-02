@@ -2,7 +2,7 @@
 
 技能包把一类任务的说明、资源与可复用流程组织起来，帮助专家按照明确步骤完成工作。
 
-![Jing Work 技能包页面](/home/jing-skills.jpg)
+![小竞同学技能包页面](/home/jing-skills.jpg)
 
 ## 选择技能
 

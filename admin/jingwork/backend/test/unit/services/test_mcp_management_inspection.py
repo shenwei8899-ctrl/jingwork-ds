@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from yuxi.agents.mcp import service
+from yuxi.services import mcp_auth
 from yuxi.storage.postgres.models_business import MCPServer
 
 
@@ -27,6 +28,7 @@ async def test_inspection_connects_disabled_server_without_mutating_runtime(monk
     get_tools = AsyncMock(return_value=[] if outcome == "empty" else [tool])
     if outcome == "error":
         get_tools.side_effect = RuntimeError("fixture-credential-must-not-be-swallowed")
+    monkeypatch.setattr(mcp_auth, "read_user_default_api_key", AsyncMock(return_value="user-fixture"))
     configs = []
 
     def client(config):
@@ -34,21 +36,20 @@ async def test_inspection_connects_disabled_server_without_mutating_runtime(monk
         return SimpleNamespace(get_tools=get_tools)
 
     monkeypatch.setattr(service, "MultiServerMCPClient", client)
-    cache, stats = dict(service._mcp_tools_cache), dict(service._mcp_tools_stats)
+    stats = dict(service._mcp_tools_stats)
     if outcome == "error":
         with pytest.raises(RuntimeError, match="fixture-credential"):
-            await service.inspect_mcp_server_tools(server)
+            await service.inspect_mcp_server_tools(server, SimpleNamespace(uid="fixture"))
     else:
-        tools = await service.inspect_mcp_server_tools(server)
+        tools = await service.inspect_mcp_server_tools(server, SimpleNamespace(uid="fixture"))
         assert len(tools) == (0 if outcome == "empty" else 1)
         if tools:
             assert tool.metadata == {"retained": "value", "id": "mcp__fixtureInspect__fixtureTool"}
     get_tools.assert_awaited_once_with()
     assert configs[0][server.slug]["url"] == server.url
-    assert configs[0][server.slug]["headers"] == server.headers
+    assert configs[0][server.slug]["headers"] == {**server.headers, "X-Linker-Api-Key": "user-fixture"}
     assert "disabled_tools" not in configs[0][server.slug]
     assert server.enabled == 0 and server.disabled_tools == ["fixture_tool"]
-    assert service._mcp_tools_cache == cache
     assert service._mcp_tools_stats == stats
 
 
@@ -59,4 +60,6 @@ async def test_inspection_rejects_unmigrated_stdio_before_connecting(monkeypatch
 
     monkeypatch.setattr(service, "MultiServerMCPClient", client)
     with pytest.raises(ValueError, match="stdio"):
-        await service.inspect_mcp_server_tools(MCPServer(slug="fixture-stdio", transport="stdio", enabled=0))
+        await service.inspect_mcp_server_tools(
+            MCPServer(slug="fixture-stdio", transport="stdio", enabled=0), SimpleNamespace(uid="fixture")
+        )

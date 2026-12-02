@@ -26,6 +26,7 @@ from yuxi.knowledge.implementations.milvus import (
 )
 from yuxi.models.embed import select_embedding_model
 from yuxi.models.providers.cache import model_cache
+from yuxi.storage.names import milvus_database
 from yuxi.utils import hashstr, logger
 
 
@@ -33,19 +34,16 @@ class MilvusGraphVectorStore:
     def __init__(self):
         self.milvus_token = os.getenv("MILVUS_TOKEN") or ""
         self.milvus_uri = os.getenv("MILVUS_URI") or "http://localhost:19530"
-        self.milvus_db = os.getenv("MILVUS_DB") or "yuxi"
-        self.connection_alias = f"milvus_graph_{hashstr(self.milvus_uri, 6)}"
+        self.milvus_db = milvus_database()
+        self.connection_alias = f"milvus_graph_{hashstr(self.milvus_uri + self.milvus_db, 6)}"
         self._init_connection()
 
     def _init_connection(self) -> None:
         if not connections.has_connection(self.connection_alias):
             connections.connect(alias=self.connection_alias, uri=self.milvus_uri, token=self.milvus_token)
-        try:
-            if self.milvus_db not in db.list_database():
-                db.create_database(self.milvus_db)
-            db.using_database(self.milvus_db)
-        except Exception as exc:
-            logger.warning(f"Milvus graph database operation failed, using default: {exc}")
+        if self.milvus_db not in db.list_database(using=self.connection_alias):
+            db.create_database(self.milvus_db, using=self.connection_alias)
+        db.using_database(self.milvus_db, using=self.connection_alias)
 
     async def upsert_graph_records(
         self,

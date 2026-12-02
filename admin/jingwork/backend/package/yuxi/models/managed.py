@@ -1,6 +1,7 @@
 """所有账号模型调用在供应商请求边界执行策略与计费。"""
 
 import json
+from asyncio import CancelledError
 from typing import Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -9,6 +10,8 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
 from yuxi.services.model_credit_service import reserve_call, settle_call
+from yuxi.services.model_auth import user_chat_api_key
+from yuxi.models.providers.cache import model_cache
 from yuxi.storage.postgres.manager import pg_manager
 
 
@@ -46,11 +49,15 @@ class ManagedChatModel(BaseChatModel):
         try:
             options = {**self.model_kwargs}
             if output_cap is not None:
-                options["max_tokens"] = output_cap
-                kwargs.pop("max_tokens", None)
-                kwargs.pop("max_completion_tokens", None)
+                requested_cap = kwargs.pop("max_completion_tokens", kwargs.pop("max_tokens", None))
+                if requested_cap is None:
+                    requested_cap = options.get("max_completion_tokens", options.get("max_tokens"))
+                options.pop("max_completion_tokens", None)
+                options["max_tokens"] = min(output_cap, requested_cap) if requested_cap is not None else output_cap
+            info = model_cache.get_model_info(spec)
+            user_api_key = await user_chat_api_key(info.extra, self.uid) if info is not None else None
             relay_credentials = None
-            if spec.startswith("keenlight:"):
+            if spec.startswith("keenlight:") and user_api_key is None:
                 from fastapi import HTTPException
                 from yuxi.services.model_relay_service import member_credentials
 
@@ -64,11 +71,12 @@ class ManagedChatModel(BaseChatModel):
                 uid=self.uid,
                 managed=False,
                 relay_credentials=relay_credentials,
+                **({"user_api_key": user_api_key} if user_api_key is not None else {}),
                 **options,
             )
             if tools:
                 model = model.bind_tools(tools, **({"tool_choice": tool_choice} if tool_choice is not None else {}))
-        except Exception:
+        except (Exception, CancelledError):
             # 模型尚未发起请求，构造失败可释放全部预占。
             await settle_call(call_id, {"input_tokens": 0, "output_tokens": 0})
             raise

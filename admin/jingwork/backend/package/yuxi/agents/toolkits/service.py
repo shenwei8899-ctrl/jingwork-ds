@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from typing import Any
 
 from yuxi.utils import logger
@@ -128,7 +129,9 @@ async def resolve_configured_runtime_tools(context) -> list[Any]:
 
     async def _load_one(name: str):
         try:
-            return name, await get_enabled_mcp_tools(name)
+            return name, await get_enabled_mcp_tools(name, uid=context.uid)
+        except (HTTPException, PermissionError):
+            raise
         except Exception as e:
             logger.warning(f"Failed to load configured MCP tools '{name}': {e}")
             return name, None
