@@ -1,0 +1,7 @@
+release/
+*.private.json
+*.private.env
+__pycache__/
+release-*.tar.gz
+release-*.tar.gz.sha256
+release-*.tar.gz.tmp

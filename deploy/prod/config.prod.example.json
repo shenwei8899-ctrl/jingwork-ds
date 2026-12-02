@@ -1,0 +1,46 @@
+{
+  "server": {
+    "host_data_bind_root": "/datas/root-bind",
+    "host_data_root": "/datas/docker",
+    "host_gateway_url": "https://workspace.example.com",
+    "host_docker_network": "aim_net",
+    "host_gateway_service_name": "aim_gtw_gateway",
+    "host_gateway_service_config": "/aim_gtw_gateway/conf.d/aim.conf"
+  },
+  "environment_file": "production.private.env",
+  "downloads_dir": "/private/desktop-releases",
+  "source_layout": "current-v073",
+  "source_milvus_db": "default",
+  "storage_migration": "fresh",
+  "connections": {
+    "postgres": {
+      "host": "",
+      "port": 5432,
+      "user": "work_prod",
+      "database": "work_prod",
+      "password": ""
+    },
+    "redis": {
+      "url": ""
+    },
+    "neo4j": {
+      "uri": "bolt://192.0.2.10:17687",
+      "username": "work_prod",
+      "password": ""
+    },
+    "milvus": {
+      "uri": "http://192.0.2.11:19530",
+      "database": "work_prod",
+      "token": ""
+    },
+    "minio": {
+      "uri": "http://192.0.2.10:19000",
+      "access_key": "",
+      "secret_key": "",
+      "bucket_prefix": "work-prod",
+      "documents_bucket": "work-prod",
+      "images_bucket": "work-prod",
+      "public_bucket": "work-prod-public"
+    }
+  }
+}
