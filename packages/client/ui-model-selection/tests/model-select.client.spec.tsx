@@ -226,6 +226,8 @@ describe('ModelSelect reasoning effort', () => {
     const trigger = screen.getByRole('button', {
       name: '选择模型，当前 DeepSeek-V4-Flash，推理等级 High',
     })
+    expect(trigger.textContent).toBe('DeepSeek-V4-Flash(high)')
+    expect(trigger.title).toBe('DeepSeek-V4-Flash(high)')
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
     expect(screen.getAllByRole('menuitemradio').map(item => item.textContent))
@@ -240,11 +242,13 @@ describe('ModelSelect reasoning effort', () => {
         reasoningEffort: 'max',
       })
       expect(trigger.getAttribute('aria-label')).toBe('选择模型，当前 DeepSeek-V4-Flash，推理等级 Max')
+      expect(trigger.textContent).toBe('DeepSeek-V4-Flash(max)')
+      expect(trigger.title).toBe('DeepSeek-V4-Flash(max)')
       expect(document.activeElement).toBe(trigger)
     })
   })
 
-  it('offers provider default only when the adapter does not configure a model default', () => {
+  it('offers only advertised efforts and leaves an unset effort unselected', async () => {
     const directory = createSnapshotStore(state({
       groups: [{
         id: 'provider',
@@ -257,21 +261,31 @@ describe('ModelSelect reasoning effort', () => {
       }],
       current: { provider: 'provider', model: 'model' },
     }))
+    const select = vi.fn().mockResolvedValue({ ok: true, value: undefined })
     render(<ModelSelect renderSlot={renderLabel}
       locked={false}
       available
       directory={directory}
       load={vi.fn()} resolveText={resolveText}
-      select={vi.fn().mockResolvedValue({ ok: true, value: undefined })}
+      select={select}
       t={t}
     />)
 
     fireEvent.click(screen.getByRole('button', {
-      name: '选择模型，当前 Model，推理等级 Default',
+      name: '选择模型，当前 Model',
     }))
+    expect(select).not.toHaveBeenCalled()
+    expect(screen.getByRole('menuitem', { name: /推理等级/ }).textContent).toContain('请选择')
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
     expect(screen.getAllByRole('menuitemradio').map(item => item.textContent))
-      .toEqual(['Default', 'Standard'])
+      .toEqual(['Standard'])
+    expect(screen.getByRole('menuitemradio', { name: 'Standard' }).getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Standard' }))
+    await waitFor(() => {
+      expect(select).toHaveBeenCalledWith({
+        provider: 'provider', model: 'model', reasoningEffort: 'standard',
+      })
+    })
   })
 
   it('opens model choices without exposing a saved route absent from the catalog', () => {
@@ -1130,11 +1144,11 @@ it('restores the account model name after login without changing the saved route
   const directory = createSnapshotStore(state({ current: selected, groups, retainedEffort: 'High' }))
   render(<ModelSelect renderSlot={renderLabel} locked={false} available directory={directory} load={vi.fn()}
     resolveText={resolveText} select={vi.fn()} t={t} />)
-  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek FlashHigh')
+  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek Flash(high)')
   act(() => { directory.update((snapshot) => { snapshot.groups = []; snapshot.routable = false }) })
   expect(screen.getByRole('button', { name: '请选择模型' }).textContent).toBe('请选择模型')
   act(() => { directory.update((snapshot) => { snapshot.groups = groups; snapshot.routable = true }) })
-  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek FlashHigh')
+  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek Flash(high)')
   expect(directory.getSnapshot().current).toEqual(selected)
 })
 

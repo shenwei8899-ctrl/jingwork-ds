@@ -1,42 +1,34 @@
 /** Real HTTP handshake tests use an atomically allocated loopback port and owned cleanup. */
+import { enterpriseRequest } from '../src/enterprise-resources.ts'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { Context } from '@deepseek-ai/cordis'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { ConnectorController } from '../src/connector-controller.ts'
 import { bearerHeaders, customConnectorHeaders } from '../src/custom-connector.ts'
-import { JINGWORK_KNOWLEDGE } from '../src/connector-catalog.ts'
+import { RETIRED_ENTERPRISE_CONNECTOR } from '../src/connector-catalog.ts'
 
-it('resolves the managed connector from the active account and refuses another destination or persisted overrides', async () => {
+const defaultKey = `aimkey_${'a'.repeat(64)}`
+vi.mock('../src/enterprise-resources.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/enterprise-resources.ts')>(),
+  enterpriseRequest: vi.fn(async () => ({ key: `aimkey_${'a'.repeat(64)}` })),
+}))
+
+it('refuses account credentials for the retired fixed connector', async () => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  onTestFinished(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
   const resolve = vi.fn()
   ctx.provide('credentials', { resolve } as never)
-  const key = `aimkey_${'c'.repeat(64)}`
-  const send = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ Authorization: 'Bearer fixture', 'X-Linker-Api-Key': key }))
-  vi.stubGlobal('fetch', send)
-  vi.stubEnv('DSH_KNOWLEDGE_URL', 'http://127.0.0.1:12345')
-  vi.stubEnv('DSH_KNOWLEDGE_TOKEN', 'private-relay-token')
-  vi.stubEnv('DSH_KNOWLEDGE_TIMEOUT_MS', '1000')
-  expect(await customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, JINGWORK_KNOWLEDGE.url))
-    .toEqual({ Authorization: 'Bearer fixture', 'X-Linker-Api-Key': key })
-  expect(send.mock.calls[0]?.[0]?.toString()).toBe('http://127.0.0.1:12345/connector-headers')
+  await expect(customConnectorHeaders(ctx, RETIRED_ENTERPRISE_CONNECTOR, 'https://example.com/mcp')).rejects.toThrow('backend-managed')
   expect(resolve).not.toHaveBeenCalled()
-  await expect(customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, 'https://other.example/mcp')).rejects.toThrow('configured endpoint')
-  expect(send).toHaveBeenCalledTimes(1)
-  const controller = new ConnectorController(ctx, { timeoutMs: 1000 })
-  expect(await controller.saveCredentials(JINGWORK_KNOWLEDGE.slug, 'override', 'override')).toBe(false)
-  vi.stubEnv('DSH_KNOWLEDGE_URL', 'https://other.example')
-  await expect(customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, JINGWORK_KNOWLEDGE.url)).rejects.toThrow('loopback')
-  vi.stubEnv('DSH_KNOWLEDGE_URL', '')
-  await expect(customConnectorHeaders(ctx, JINGWORK_KNOWLEDGE.slug, JINGWORK_KNOWLEDGE.url)).rejects.toThrow('sign-in')
+  const controller = new ConnectorController(ctx, { timeoutMs: 1000, maxBytes: 262144 })
+  expect(await controller.saveCredentials(RETIRED_ENTERPRISE_CONNECTOR, 'override', 'override')).toBe(false)
 })
 
 it('negotiates MCP with a bearer key, rejects bad authentication and closes each test', async () => {
   const methods: string[] = []
   const server = createServer(async (req, res) => {
-    if (req.headers.authorization !== 'Bearer fixture-key' || req.headers['x-linker-api-key'] !== 'sk_usr_fixture') {
+    if (req.headers.authorization !== 'Bearer fixture-key' || req.headers['x-linker-api-key'] !== defaultKey) {
       res.writeHead(401).end()
       return
     }
@@ -62,7 +54,7 @@ it('negotiates MCP with a bearer key, rejects bad authentication and closes each
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   ctx.provide('credentials', { resolve: async () => ({ value: JSON.stringify({ authorization: 'Bearer fixture-key', linker_api_key: 'sk_usr_fixture' }) }) } as never)
-  const controller = new ConnectorController(ctx, { timeoutMs: 2000 })
+  const controller = new ConnectorController(ctx, { timeoutMs: 2000, maxBytes: 262144 })
   const url = `http://127.0.0.1:${address.port}/mcp`
   expect(await controller.test(url, 'fixture-key', '', 'sk_usr_fixture')).toBe('connected')
   expect(await controller.test(url, 'Bearer fixture-key', '', 'sk_usr_fixture')).toBe('connected')
@@ -83,24 +75,24 @@ it('aborts a pending connection at the deployment timeout', async () => {
   if (!address || typeof address === 'string') throw new Error('Missing fixture address')
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  const controller = new ConnectorController(ctx, { timeoutMs: 50 })
+  const controller = new ConnectorController(ctx, { timeoutMs: 50, maxBytes: 262144 })
   expect(await controller.test(`http://127.0.0.1:${address.port}/mcp`, '', '')).toBe('failed')
 })
 
 it.each([
-  [{}, {}],
-  [{ authorization: 'Bearer consumer' }, { Authorization: 'Bearer consumer' }],
-  [{ linker_api_key: 'sk_usr_fixture' }, { 'X-Linker-Api-Key': 'sk_usr_fixture' }],
-  [{ authorization: 'Bearer consumer', linker_api_key: 'sk_usr_fixture' }, { Authorization: 'Bearer consumer', 'X-Linker-Api-Key': 'sk_usr_fixture' }],
-  [{ api_key: 'legacy-token' }, { Authorization: 'Bearer legacy-token' }],
-])('loads optional authentication headers and legacy credentials %j', async (stored, expected) => {
+  [{}, { 'X-Linker-Api-Key': defaultKey }],
+  [{ authorization: 'Bearer consumer' }, { Authorization: 'Bearer consumer', 'X-Linker-Api-Key': defaultKey }],
+  [{ linker_api_key: 'sk_usr_fixture' }, { 'X-Linker-Api-Key': defaultKey }],
+  [{ authorization: 'Bearer consumer', linker_api_key: 'sk_usr_fixture' }, { Authorization: 'Bearer consumer', 'X-Linker-Api-Key': defaultKey }],
+  [{ api_key: 'legacy-token' }, { Authorization: 'Bearer legacy-token', 'X-Linker-Api-Key': defaultKey }],
+])('uses the current default Key with saved Authorization and legacy credentials %j', async (stored, expected) => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   ctx.provide('credentials', { resolve: async () => ({ value: JSON.stringify(stored) }) } as never)
   expect(await customConnectorHeaders(ctx, 'fixture', 'https://example.test/mcp')).toEqual(expected)
 })
 
-it('updates either header while retaining the other saved header', async () => {
+it('saves Authorization without persisting default or legacy Linker keys', async () => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   let stored = JSON.stringify({ api_key: 'legacy-token' })
@@ -108,11 +100,11 @@ it('updates either header while retaining the other saved header', async () => {
     resolve: async () => ({ value: stored }),
     set: async (_ref: string, value: string) => { stored = value },
   } as never)
-  const controller = new ConnectorController(ctx, { timeoutMs: 1000 })
+  const controller = new ConnectorController(ctx, { timeoutMs: 1000, maxBytes: 262144 })
   expect(await controller.saveCredentials('fixture', '', 'sk_usr_fixture')).toBe(true)
-  expect(JSON.parse(stored)).toEqual({ authorization: 'Bearer legacy-token', linker_api_key: 'sk_usr_fixture' })
+  expect(JSON.parse(stored)).toEqual({ authorization: 'Bearer legacy-token' })
   expect(await controller.saveCredentials('fixture', 'replacement', '')).toBe(true)
-  expect(JSON.parse(stored)).toEqual({ authorization: 'Bearer replacement', linker_api_key: 'sk_usr_fixture' })
+  expect(JSON.parse(stored)).toEqual({ authorization: 'Bearer replacement' })
 })
 
 it('rejects saving custom authentication without a new or saved Authorization value', async () => {
@@ -120,7 +112,7 @@ it('rejects saving custom authentication without a new or saved Authorization va
   onTestFinished(() => ctx.fiber.dispose())
   const set = vi.fn()
   ctx.provide('credentials', { resolve: async () => undefined, set } as never)
-  const controller = new ConnectorController(ctx, { timeoutMs: 1000 })
+  const controller = new ConnectorController(ctx, { timeoutMs: 1000, maxBytes: 262144 })
   expect(await controller.saveCredentials('fixture', '', 'sk_usr_fixture')).toBe(false)
   expect(set).not.toHaveBeenCalled()
 })
@@ -162,7 +154,7 @@ it.each(['authorized', 'denied', 'malformed'] as const)(
     if (!address || typeof address === 'string') throw new Error('Missing fixture address')
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    const controller = new ConnectorController(ctx, { timeoutMs: 2000 })
+    const controller = new ConnectorController(ctx, { timeoutMs: 2000, maxBytes: 262144 })
     expect(await controller.test(`http://127.0.0.1:${address.port}/mcp`, 'fixture', '')).toBe(
       access === 'authorized' ? 'connected' : 'failed',
     )
@@ -170,3 +162,19 @@ it.each(['authorized', 'denied', 'malformed'] as const)(
     expect(methods).toContain('tools/call')
   },
 )
+
+it('reads the current default Key for every connection and refuses unavailable or malformed keys', async () => {
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  ctx.provide('credentials', { resolve: async () => ({ value: JSON.stringify({ authorization: 'admin-token', linker_api_key: 'stale-user-key' }) }) } as never)
+  const request = vi.mocked(enterpriseRequest)
+  request.mockResolvedValueOnce({ key: `aimkey_${'b'.repeat(64)}` })
+  expect(await customConnectorHeaders(ctx, 'fixture', 'https://example.test/mcp')).toEqual({
+    Authorization: 'Bearer admin-token', 'X-Linker-Api-Key': `aimkey_${'b'.repeat(64)}`,
+  })
+  expect((await customConnectorHeaders(ctx, 'fixture', 'https://example.test/mcp'))['X-Linker-Api-Key']).toBe(defaultKey)
+  request.mockRejectedValueOnce(new Error('Unavailable'))
+  await expect(customConnectorHeaders(ctx, 'fixture', 'https://example.test/mcp')).rejects.toThrow('Unavailable')
+  request.mockResolvedValueOnce({ key: 'invalid' })
+  await expect(customConnectorHeaders(ctx, 'fixture', 'https://example.test/mcp')).rejects.toThrow()
+})

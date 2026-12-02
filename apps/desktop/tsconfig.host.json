@@ -52,6 +52,9 @@
     },
     {
       "path": "../../packages/util/brand"
+    },
+    {
+      "path": "../../packages/schedule/schedule"
     }
   ],
   "exclude": [

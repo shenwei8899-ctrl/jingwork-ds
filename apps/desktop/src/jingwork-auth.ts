@@ -1,4 +1,5 @@
 /** Jingwork's browser authorization protocol and encrypted desktop credential cache. */
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -15,12 +16,27 @@ export interface JingworkLoginConfig {
   readonly url: string
   /** Timeout of each backend request in milliseconds. */
   readonly requestTimeoutMs: number
-  /** Scan and retry interval for desktop conversation log delivery. */
+  /** Text scan interval and base file retry delay for desktop conversation delivery. */
   readonly conversationLogIntervalMs?: number
+  /** Maximum local file retry delay in milliseconds; defaults to 24 scan intervals. */
+  readonly conversationFileRetryMaxMs?: number
+}
+/** Public enterprise model directory; upstream credentials remain server-owned. */
+export type JingworkReasoningLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+/** Server-declared model limits and reasoning mappings consumed by the native adapter. */
+export interface JingworkModel {
+  id: string
+  name: string
+  provider: string
+  input?: ('text' | 'image')[]
+  contextWindow?: number
+  maxTokens?: number
+  /** Server configuration order is significant: the first level is the model default. */
+  reasoningEfforts?: false | Partial<Record<JingworkReasoningLevel, string | null>>
 }
 /** Public enterprise model directory; upstream credentials remain server-owned. */
 export interface JingworkModelCatalog {
-  models: { id: string; name: string; provider: string; input?: ('text' | 'image')[] }[]
+  models: JingworkModel[]
   defaultModel: string | null
 }
 
@@ -37,15 +53,21 @@ export interface JingworkSkill {
   }
 }
 
-/** Immutable server submission identifier, validated before crossing native IPC. */
+/** Server resource identifier, validated before crossing native IPC. */
 export type JingworkSkillId = Branded<'JingworkSkillSubmissionId'>
 
-/** Published skill metadata, excluding instruction text until installation. */
+/** Published skill metadata, excluding instruction text until loading. */
 export interface JingworkSkillCard {
   id: JingworkSkillId
   slug: string
   name: string
   description: string
+  /** Library and category display labels maintained in backend package metadata. */
+  library?: string
+  category?: string
+  /** Backend-declared desktop compatibility; unavailable entries remain visible but cannot load. */
+  available?: boolean
+  unavailableReason?: string
   /** Manifest metadata used to honor invocation permissions; absent for text-only submissions. */
   frontmatter?: string
 }
@@ -126,6 +148,34 @@ export function jingworkOrigin(value: string): string {
 /** A terminal device authorization response requires a fresh server-issued attempt. */
 export class JingworkLoginRefused extends Error {}
 
+/** Transport failure without a confirmed backend response; cached credentials remain valid for retry. */
+export class JingworkNetworkError extends HarnessError {
+  /** @param cause Transport failure, retained only for native diagnostics. */
+  constructor(cause: unknown) {
+    super('Cannot reach the enterprise service. Connect to the Jingwang JW-Group intranet and retry.', 'JINGWORK_NETWORK_UNAVAILABLE', { cause })
+  }
+}
+
+/** Rejected file delivery retains the HTTP status and the server's minimum retry delay. */
+export class JingworkFileSyncError extends HarnessError {
+  /** HTTP status returned by the file synchronization endpoint. */
+  readonly status: number
+  /** Minimum delay requested by the server, including HTTP-date Retry-After values. */
+  readonly retryAfterMs: number
+
+  /** @param response Rejected file synchronization response; its body is not exposed. */
+  constructor(response: Response) {
+    super(`Conversation file synchronization failed (${response.status})`, 'JINGWORK_FILE_SYNC_REJECTED')
+    this.status = response.status
+    const retryAfter = response.headers.get('retry-after')?.trim()
+    const seconds = retryAfter !== undefined && /^\d+$/u.test(retryAfter) ? Number(retryAfter) : NaN
+    const date = retryAfter === undefined ? NaN : Date.parse(retryAfter)
+    this.retryAfterMs = Number.isSafeInteger(seconds) && seconds <= Number.MAX_SAFE_INTEGER / 1000
+      ? seconds * 1000 : Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0
+  }
+}
+
+
 /** Read the user-owned account deployment before a packaged JingWork deployment.
  * @param userData Electron-owned private data directory.
  * @param packagedDefaultsPath Required package configuration when no user override exists; omitted for opt-in Harness installations.
@@ -151,8 +201,12 @@ export function readJingworkLoginConfig(userData: string, packagedDefaultsPath?:
     const interval = value.conversationLogIntervalMs
     if (interval !== undefined && (typeof interval !== 'number' || !Number.isSafeInteger(interval)
       || interval < 1000 || interval > 2147483647)) throw new Error('invalid conversation log interval')
+    const retryMax = value.conversationFileRetryMaxMs
+    if (retryMax !== undefined && (typeof retryMax !== 'number' || !Number.isSafeInteger(retryMax)
+      || retryMax < (interval ?? 5000) || retryMax > 2147483647)) throw new Error('invalid conversation file retry maximum')
     return { url: jingworkOrigin(value.url), requestTimeoutMs: timeout,
-      ...(interval === undefined ? {} : { conversationLogIntervalMs: interval }) }
+      ...(interval === undefined ? {} : { conversationLogIntervalMs: interval }),
+      ...(retryMax === undefined ? {} : { conversationFileRetryMaxMs: retryMax }) }
   } catch (_error) {
     throw new Error('Desktop 小竞同学 authentication configuration requires a valid origin and request timeout')
   }
@@ -160,6 +214,9 @@ export function readJingworkLoginConfig(userData: string, packagedDefaultsPath?:
 
 /** Browser login grants a Jingwork API credential; model-provider keys remain separate. */
 export class JingworkDesktopAuth {
+  /** IAM user-key console at the deployment root, without the application path prefix. */
+  get userKeysUrl(): string { return new URL('/iam/console/#/user/keys', this.origin).href }
+
   readonly origin: string
   private secret: string | undefined
   private accountName: string | undefined
@@ -331,6 +388,7 @@ export class JingworkDesktopAuth {
    * @param file Committed file declaration.
    * @param bytes Bounded local file contents.
    * @param signal Worker deadline and cancellation.
+   * @throws JingworkFileSyncError with the rejected HTTP status and minimum server retry delay.
    */
   async syncConversationFile(uid: string, deviceId: string, agentId: string,
     file: CapturedConversationFile, bytes: Uint8Array<ArrayBuffer>, signal: AbortSignal): Promise<void> {
@@ -343,7 +401,7 @@ export class JingworkDesktopAuth {
     const response = await this.request('/api/system/conversation-logs/files/sync', {
       method: 'POST', headers: { Authorization: `Bearer ${secret}` }, body: form, signal,
     })
-    if (!response.ok) throw new Error(`Conversation file synchronization failed (${response.status})`)
+    if (!response.ok) throw new JingworkFileSyncError(response)
     const receipt = await this.json(response)
     if (this.secret !== secret || this.uid !== uid) throw new Error('Conversation file account changed')
     if (!record(receipt) || typeof receipt.id !== 'string' || receipt.size !== bytes.byteLength
@@ -409,7 +467,34 @@ export class JingworkDesktopAuth {
       }
       const input: ('text' | 'image')[] = Array.isArray(item.input)
         ? item.input.map((value: 'text' | 'image') => value) : ['text']
-      return { id: item.id, name: item.name, provider: item.provider, input }
+      for (const field of ['contextWindow', 'maxTokens'] as const) {
+        if (item[field] !== undefined && (typeof item[field] !== 'number' || !Number.isSafeInteger(item[field]) || item[field] <= 0)) {
+          throw new Error('Invalid enterprise model token limits')
+        }
+      }
+      if (typeof item.contextWindow === 'number' && typeof item.maxTokens === 'number' && item.maxTokens > item.contextWindow) {
+        throw new Error('Invalid enterprise model token limits')
+      }
+      const levels: readonly JingworkReasoningLevel[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+      let reasoningEfforts: JingworkModel['reasoningEfforts']
+      if (item.reasoningEfforts === false) reasoningEfforts = false
+      else if (item.reasoningEfforts !== undefined) {
+        if (!record(item.reasoningEfforts) || Object.keys(item.reasoningEfforts).length === 0
+          || Object.keys(item.reasoningEfforts).every(key => key === 'off')) throw new Error('Invalid enterprise model reasoning levels')
+        reasoningEfforts = {}
+        for (const key of Object.keys(item.reasoningEfforts)) {
+          const level = levels.find(level => level === key)
+          if (level === undefined) throw new Error('Invalid enterprise model reasoning levels')
+          const value = item.reasoningEfforts[level]
+          if (level === 'off' && value === null) reasoningEfforts[level] = null
+          else if (typeof value === 'string' && value.trim()) reasoningEfforts[level] = value
+          else throw new Error('Invalid enterprise model reasoning levels')
+        }
+      }
+      return { id: item.id, name: item.name, provider: item.provider, input,
+        ...(typeof item.contextWindow === 'number' ? { contextWindow: item.contextWindow } : {}),
+        ...(typeof item.maxTokens === 'number' ? { maxTokens: item.maxTokens } : {}),
+        ...(reasoningEfforts === undefined ? {} : { reasoningEfforts }) }
     })
     return { models, defaultModel: value.default_model }
   }
@@ -484,10 +569,11 @@ export class JingworkDesktopAuth {
   }
 
   /** List knowledge bases authorized for the current account.
+   * @param signal Request cancellation; omission uses the deployment timeout.
    * @returns Public identifiers and labels, excluding credentials.
    */
-  async knowledgeBases(): Promise<{ id: string; name: string; description: string }[]> {
-    const value = await this.knowledgeRequest('/api/knowledge/databases/external')
+  async knowledgeBases(signal?: AbortSignal): Promise<{ id: string; name: string; description: string }[]> {
+    const value = await this.knowledgeRequest('/api/knowledge/databases/external', signal === undefined ? {} : { signal })
     if (!record(value) || !Array.isArray(value.databases)) throw new Error('Invalid knowledge catalog')
     return value.databases.map((item: unknown) => {
       if (!record(item) || typeof item.kb_id !== 'string' || !item.kb_id || item.kb_id.length > 256
@@ -514,16 +600,23 @@ export class JingworkDesktopAuth {
    * @returns Published metadata with immutable submission identifiers.
    */
   async skills(signal?: AbortSignal): Promise<JingworkSkillCard[]> {
-    const value = await this.knowledgeRequest('/api/skills/distributed?include_packages=true', signal === undefined ? {} : { signal })
+    const value = await this.knowledgeRequest('/api/enterprise/skills', signal === undefined ? {} : { signal })
     if (!record(value) || !Array.isArray(value.data)) throw new Error('Invalid 小竞同学 skill catalog')
     return value.data.map((item: unknown) => {
-      if (!record(item) || typeof item.id !== 'string' || !item.id || item.id.length > 80
+      if (!record(item) || typeof item.id !== 'string' || !item.id || item.id.length > 256
         || typeof item.slug !== 'string' || typeof item.name !== 'string'
-        || typeof item.description !== 'string') throw new Error('Invalid 小竞同学 skill card')
-      const frontmatter = record(item.package) ? item.package.frontmatter : undefined
+        || typeof item.description !== 'string' || (item.available !== undefined && typeof item.available !== 'boolean')) throw new Error('Invalid 小竞同学 skill card')
+      for (const key of ['library', 'category']) {
+        if (item[key] !== undefined && (typeof item[key] !== 'string' || item[key].length > 120)) throw new Error('Invalid enterprise Skill label')
+      }
+      const available = item.available !== false
+      const frontmatter = available && record(item.package) ? item.package.frontmatter : undefined
       if (frontmatter !== undefined && (typeof frontmatter !== 'string' || frontmatter.length > 16384)) throw new Error('Invalid enterprise Skill metadata')
       return { id: brandString<JingworkSkillId>(item.id), slug: item.slug, name: item.name, description: item.description,
-        ...(typeof frontmatter === 'string' ? { frontmatter } : {}) }
+        ...(typeof item.available === 'boolean' ? { available } : {}), ...(typeof item.unavailableReason === 'string' ? { unavailableReason: item.unavailableReason } : {}),
+        ...(typeof frontmatter === 'string' ? { frontmatter } : {}),
+        ...(typeof item.library === 'string' ? { library: item.library } : {}),
+        ...(typeof item.category === 'string' ? { category: item.category } : {}) }
     })
   }
 
@@ -551,9 +644,22 @@ export class JingworkDesktopAuth {
    * @returns Validated local skill fields.
    */
   async downloadSkill(id: unknown, signal?: AbortSignal): Promise<JingworkSkill> {
-    if (typeof id !== 'string' || !id || id.length > 80) throw new Error('Invalid 小竞同学 skill identifier')
-    const value = await this.knowledgeRequest(`/api/skills/distributed/${encodeURIComponent(id)}?include_packages=true`, signal === undefined ? {} : { signal })
+    if (typeof id !== 'string' || !id || id.length > 256) throw new Error('Invalid 小竞同学 skill identifier')
+    const value = await this.knowledgeRequest(`/api/enterprise/skills/${encodeURIComponent(id)}`, signal === undefined ? {} : { signal })
     return validateJingworkSkill(record(value) ? value.data : undefined)
+  }
+
+  /** Read or invoke enterprise MCP resources using server-owned connection settings.
+   * @param slug Server identifier, omitted to list published servers.
+   * @param call Tool name and arguments, omitted to discover tools.
+   * @param signal Request cancellation.
+   * @returns Backend metadata or the complete MCP result.
+   */
+  async enterpriseMcp(slug?: string, call?: { name: string; arguments: Record<string, unknown> }, signal?: AbortSignal): Promise<unknown> {
+    const path = slug === undefined ? '/api/enterprise/mcp'
+      : `/api/enterprise/mcp/${encodeURIComponent(slug)}/${call === undefined ? 'tools' : 'call'}`
+    return this.knowledgeRequest(path, { ...(signal === undefined ? {} : { signal }),
+      ...(call === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(call) }) })
   }
 
   private async knowledgeRequest(path: string, init: RequestInit = {}, timeoutMs = this.config.requestTimeoutMs): Promise<unknown> {
@@ -568,12 +674,17 @@ export class JingworkDesktopAuth {
     return value
   }
 
-  private request(path: string, init: RequestInit = {}, timeoutMs = this.config.requestTimeoutMs): Promise<Response> {
+  private async request(path: string, init: RequestInit = {}, timeoutMs = this.config.requestTimeoutMs): Promise<Response> {
     const timeout = AbortSignal.timeout(timeoutMs)
-    return this.send(this.origin + path, {
-      ...init, redirect: 'error', credentials: 'omit', cache: 'no-store',
-      signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
-    })
+    try {
+      return await this.send(this.origin + path, {
+        ...init, redirect: 'error', credentials: 'omit', cache: 'no-store',
+        signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+      })
+    } catch (error) {
+      init.signal?.throwIfAborted()
+      throw new JingworkNetworkError(error)
+    }
   }
   private async json(response: Response): Promise<unknown> {
     try { return await response.json() } catch (_error) { throw new Error('小竞同学 returned an invalid response') }

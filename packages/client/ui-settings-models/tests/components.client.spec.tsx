@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Schema from '@deepseek-ai/schemastery'
 import { Context } from '@deepseek-ai/cordis'
+import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { bindSnapshotSelector, RemoteError } from '@deepseek-ai/dsh-client-test-runtime'
 import type {
   CredentialInfo, RemoteResult, SettingsNamespaceView,
@@ -26,7 +27,7 @@ import { deriveKeyRef, ModelsSettingsStore } from '../src/client/store.ts'
 import { createModelsOperations } from '../src/client/operations.ts'
 import type { ModelsOperations } from '../src/client/operations.ts'
 import type { ProviderRow } from '../src/client/store.ts'
-import { en } from '../src/client/locales.ts'
+import { en, zh } from '../src/client/locales.ts'
 import { settingsSchema } from './settings-schema.client.ts'
 
 afterEach(cleanup)
@@ -314,7 +315,7 @@ function cardSeatCalls(
     ])
 }
 
-async function mountFace(scripted: ReturnType<typeof scriptedFace>) {
+async function mountFace(scripted: ReturnType<typeof scriptedFace>, enterpriseModels = false) {
   const { face, update, mutate, set, unset } = scripted
   const ctx = ctxWith(face)
   const mirror = new SettingsDescribeMirror(ctx)
@@ -323,6 +324,7 @@ async function mountFace(scripted: ReturnType<typeof scriptedFace>) {
   const renderSlot = stubRenderSlot()
   const injected: ModelsSectionProps = {
     controller,
+    enterpriseModels,
     useSnapshot: bindSnapshotSelector(controller.store),
     operations: operationsWith(face),
     schema: settingsSchema,
@@ -2666,4 +2668,60 @@ it.each([es, fr, de, ru, pt])('keeps capacity examples in translated validation 
       expect(parseCapacity(token!)).toBeGreaterThan(0)
     }
   }
+})
+
+describe('administrator-supplied model settings', () => {
+  it('opens enterprise configuration for viewing without edit, delete or save actions', async () => {
+    const result = await mountFace(scriptedFace(), true)
+    const namespace = piAiNamespaceWith('jingwork-enterprise', {
+      api: 'openai-completions', baseURL: 'http://127.0.0.1:1234/v1', apiKeyEnv: 'JINGWORK_ENTERPRISE_MODEL_TOKEN',
+      models: [{ id: 'company:chat', name: 'Enterprise Chat', contextWindow: 262144 }],
+    })
+    act(() => {
+      result.controller.store.update((state) => {
+        state.namespaces = new Map([[namespace.ns, namespace]])
+        state.rows = [{
+          entry: { provider: 'jingwork-enterprise', displayName: 'Enterprise', settingsNs: namespace.ns,
+            settingsPath: ['providers', 'jingwork-enterprise'], active: true, declared: true },
+          configured: true, removable: true, apiKeyEnv: 'JINGWORK_ENTERPRISE_MODEL_TOKEN', credential: { configured: true, writable: true },
+        }]
+      })
+    })
+    expect(screen.getByText(en.managedTag)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Edit Enterprise/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Delete Enterprise/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^View Enterprise/ }))
+    expect(screen.getByText(en.managedNotice)).toBeTruthy()
+    fireEvent.click(screen.getByText(en.managedDetails, { exact: true }))
+    for (const input of screen.getAllByRole('textbox')) expect((input as HTMLInputElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: en.apply })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `${en.modelAdvanced} 1` }))
+    expect(screen.getByLabelText<HTMLInputElement>(`${en.contextWindow} 1`).value).toBe('262144')
+    expect(screen.getByLabelText<HTMLInputElement>(`${en.contextWindow} 1`).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: en.close }))
+    expect(result.mutate).not.toHaveBeenCalled()
+    expect(result.set).not.toHaveBeenCalled()
+    expect(result.unset).not.toHaveBeenCalled()
+  })
+
+  it('refuses direct page writes, parent replacement and credential removal for the enterprise route', async () => {
+    const scripted = scriptedFace()
+    const ctx = ctxWith(scripted.face)
+    ctx.provide('locale', new LocaleRuntime(ctx))
+    ctx.locale.register('settings.models', { en, zh })
+    const operations = createModelsOperations(ctx, true)
+    for (const path of [[], ['providers'], ['providers', 'jingwork-enterprise'], ['providers', 'jingwork-enterprise', 'models']]) {
+      const removed = await operations.writeSettings('llm-pi-ai', [{ op: 'unset', path }], undefined)
+      const replaced = await operations.writeSettings('llm-pi-ai', [{ op: 'set', path, value: {} }], undefined)
+      expect(removed).toEqual({ kind: 'refused', message: en.managedNotice })
+      expect(replaced).toEqual({ kind: 'refused', message: en.managedNotice })
+    }
+    expect(await operations.storeCredential('JINGWORK_ENTERPRISE_MODEL_TOKEN', 'replacement')).toBe(en.managedNotice)
+    expect(await operations.removeCredential('JINGWORK_ENTERPRISE_MODEL_TOKEN')).toBe(en.managedNotice)
+    expect(scripted.mutate).not.toHaveBeenCalled()
+    expect(scripted.set).not.toHaveBeenCalled()
+    expect(scripted.unset).not.toHaveBeenCalled()
+    await operations.writeSettings('llm-pi-ai', [{ op: 'unset', path: ['providers', 'openai'] }], undefined)
+    expect(scripted.mutate).toHaveBeenCalledTimes(1)
+  })
 })

@@ -194,7 +194,7 @@ describe('desktop macOS release signature', () => {
     expect(login).toBeDefined()
     if (login === undefined) throw new Error('小竞同学 package must include its login deployment')
     expect(portablePath(login.from)).toMatch(/\/config\/jingwork-login\.json$/u)
-    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://xxh-test.hnjing.com/work' })
+    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://aim.hnjing.com/work' })
     expect(config.publish).toBeNull()
     await expect(validateConfiguration(config, { isEnabled: false })).resolves.toBeUndefined()
   })
@@ -210,7 +210,7 @@ describe('desktop macOS release signature', () => {
     expect(portablePath(config.win.icon)).toMatch(/icon-jingwork\.png$/u)
     const login = config.extraResources.find(resource => resource.to === 'jingwork-login.json')
     if (login === undefined) throw new Error('Windows 小竞同学 package must include its login deployment')
-    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://xxh-test.hnjing.com/work' })
+    expect(JSON.parse(readFileSync(login.from, 'utf8'))).toEqual({ url: 'https://aim.hnjing.com/work' })
     await expect(validateConfiguration(config, { isEnabled: false })).resolves.toBeUndefined()
   })
 

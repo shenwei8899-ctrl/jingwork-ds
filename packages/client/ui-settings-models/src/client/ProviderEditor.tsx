@@ -88,6 +88,8 @@ export interface ProviderEditorProps {
   t: (key: keyof typeof en) => string
   /** Disable writes (read-only settings provider). */
   readOnly: boolean
+  /** Administrator-supplied provider: display configuration with a Close action only. */
+  managed?: boolean
   /** Render only the credential field and actions, without provider settings. */
   credentialOnly?: boolean
   /** Require a newly entered credential before this editor can submit. */
@@ -219,7 +221,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   const root = useMemo(() => schema.rehydrate(namespace.schema), [namespace.schema, schema])
   const node = useMemo(() => schema.nodeAtPath(root, settingsPath), [root, schema, settingsPath])
   const fallback = schema.getPath(namespace.value, settingsPath)
-  const disabled = props.readOnly || busy
+  const disabled = props.readOnly || props.managed === true || busy
   const layout = layoutOf(namespace.ns)
   const keyRef = refFor(schema, namespace, settingsPath, props.provider)
   // The same schema read the create card makes, so the choices offered here
@@ -369,6 +371,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   }
 
   const apply = async (): Promise<void> => {
+    if (props.readOnly || props.managed === true) return
     setBusy(true)
     setFailure(undefined)
     try {
@@ -520,7 +523,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
           className={styles['customized']}
           onToggle={(event) => { setCustomizedOpen(event.currentTarget.open) }}
         >
-          <summary className={styles['customizedSummary']}>{t('customized')}</summary>
+          <summary className={styles['customizedSummary']}>{t(props.managed === true ? 'managedDetails' : 'customized')}</summary>
           <div className={styles['customizedBody']}>
             {/* The name and the protocol are the create card's two remaining
                 profile fields; a route the adapter ships defaults both from
@@ -645,6 +648,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
 
   return (
     <div className={props.credentialOnly === true ? styles['addBlock'] : styles['editor']}>
+      {props.managed === true ? <p className={styles['notice']}>{t('managedNotice')}</p> : null}
       {props.hideTitle === true
         ? null
         : (
@@ -670,20 +674,24 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       {retryFailure === undefined || customizedOpen
         ? null
         : <p id={`${props.provider}-retry-failure`} className={styles['error']}>{retryFailure.message}</p>}
-      <EditorFooter
-        t={t}
-        busy={busy}
-        submitDisabled={disabled || layout === 'unknown'
-          || (props.credentialOnly !== true && modelFailure !== undefined)
-          || retryFailure !== undefined
-          || shownKeyFailure !== undefined
-          || (props.credentialRequired === true && keyValue.length === 0)}
-        submitLabelKey={props.submitLabelKey ?? 'apply'}
-        submitBusyLabelKey={props.submitBusyLabelKey ?? 'applying'}
-        cancelLabelKey={keyRemoval?.removed === true ? 'close' : props.cancelLabelKey ?? 'cancel'}
-        onCancel={() => { props.onClose(false) }}
-        onSubmit={() => { props.onSubmitCredential?.(); void apply() }}
-      />
+      {props.managed === true
+        ? <div className={styles['editorActions']}>
+          <button type="button" className={styles['secondaryButton']} onClick={() => { props.onClose(false) }}>{t('close')}</button>
+        </div>
+        : <EditorFooter
+          t={t}
+          busy={busy}
+          submitDisabled={disabled || layout === 'unknown'
+            || (props.credentialOnly !== true && modelFailure !== undefined)
+            || retryFailure !== undefined
+            || shownKeyFailure !== undefined
+            || (props.credentialRequired === true && keyValue.length === 0)}
+          submitLabelKey={props.submitLabelKey ?? 'apply'}
+          submitBusyLabelKey={props.submitBusyLabelKey ?? 'applying'}
+          cancelLabelKey={keyRemoval?.removed === true ? 'close' : props.cancelLabelKey ?? 'cancel'}
+          onCancel={() => { props.onClose(false) }}
+          onSubmit={() => { props.onSubmitCredential?.(); void apply() }}
+        />}
     </div>
   )
 }

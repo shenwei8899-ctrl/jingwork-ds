@@ -13,6 +13,7 @@ import { resolveExpert } from './expert.ts'
 import type { Expert, WorkbenchData, WorkbenchSkillView } from './types.ts'
 import { ConnectorController } from './connector-controller.ts'
 import * as jingworkSkills from './jingwork-skills.ts'
+import { registerEnterpriseMcp } from './enterprise-resources.ts'
 import { validateSkillPackage, workbenchSkillSchema } from './skill-package.ts'
 import { materializeSkillPackage, skillPackagePath } from './skill-resources.ts'
 export { ConnectorController } from './connector-controller.ts'
@@ -116,7 +117,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (homePath === undefined) throw new Error('Workbench requires the application home path provider')
   const skillCacheRoot = config.skillPackages.cacheRoot ?? homePath('cache', 'workbench-skills')
   await ctx.plugin(jingworkSkills).await()
-  ctx.plugin(ConnectorController, config.connectorTest)
+  ctx.inject(['tools'], (ctx) => { registerEnterpriseMcp(ctx, config.knowledgeRetrieval) })
+  ctx.plugin(ConnectorController, { ...config.connectorTest, maxBytes: config.knowledgeRetrieval.maxBytes })
   ctx.effect(() => ctx.settings.configure({ auto: false }), 'workbench: settings presentation')
   const snapshot = (): WorkbenchData => ({
     experts: config.experts.get().map(({

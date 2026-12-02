@@ -1,11 +1,11 @@
-/** Durable, account-bound delivery of committed desktop conversation text to Jingwork. */
+/** Durable, account-bound delivery of desktop conversation text and files to Jingwork. */
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { open, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
-import type { JingworkDesktopAuth } from './jingwork-auth.ts'
+import { JingworkFileSyncError, type JingworkDesktopAuth } from './jingwork-auth.ts'
 import { logRecord, type ConversationLogSource } from './conversation-log-source.ts'
 
 interface Binding { uid: string; after: number; since: number; filesAfter?: number; mutationsAfter?: number; uploadedFiles?: string[] }
@@ -48,14 +48,16 @@ function decodeState(value: unknown): SyncState {
  * @param auth Native account and backend delivery owner.
  * @param source Passive Host reader.
  * @param userData Private native state directory.
- * @param intervalMs Configured scan and retry interval.
+ * @param intervalMs Configured text scan interval and base file retry delay.
  * @param timeoutMs Deadline of one scan.
  * @param report Reports a degraded sync without including message text or credentials.
+ * @param fileRetryMaxMs Maximum local file retry delay; Retry-After may require a longer pause.
  * @returns Async disposer that cancels requests and joins the worker before Host shutdown.
  */
 export function startJingworkConversationSync(
   auth: JingworkDesktopAuth, source: ConversationLogSource, userData: string,
   intervalMs: number, timeoutMs: number, report: (failed: boolean, reason?: string) => void,
+  fileRetryMaxMs = Math.min(intervalMs * 24, 2147483647),
 ): () => Promise<void> {
   const lifetime = new AbortController()
   const path = join(userData, 'jingwork', `${createHash('sha256').update(auth.origin).digest('hex')}-conversation-sync.json`)
@@ -74,13 +76,23 @@ export function startJingworkConversationSync(
       return
     }
     let failed = false
+    let fileRetryAt = 0
+    let fileRetryDelay = intervalMs
+    let retryAccount: string | undefined
     while (true) {
       try {
         const uid = auth.accountId
         if (uid !== undefined) {
+          if (retryAccount !== uid) {
+            retryAccount = uid
+            fileRetryAt = 0
+            fileRetryDelay = intervalMs
+          }
           const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(timeoutMs)])
           const ids = await source.list(signal)
-          let fileFailure = false
+          const filesDeferred = Date.now() < fileRetryAt
+          let fileFailure = filesDeferred
+          let pauseFiles = filesDeferred
           if (auth.accountId !== uid) throw new Error('Conversation account changed')
           for (const id of ids) {
             const sessionSignal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(timeoutMs)])
@@ -102,6 +114,7 @@ export function startJingworkConversationSync(
             if (auth.accountId !== uid) throw new Error('Conversation account changed')
             binding.after = captured.cursor
             await save(state)
+            if (pauseFiles) continue
             let sessionFilesFailed = false
             const uploadedFiles = new Set(binding.uploadedFiles ?? [])
             for (const file of captured.files ?? []) {
@@ -115,9 +128,20 @@ export function startJingworkConversationSync(
                 binding.uploadedFiles = [...uploadedFiles]
                 await save(state)
               } catch (error) {
+                lifetime.signal.throwIfAborted()
                 sessionFilesFailed = true
+                if (!fileFailure) {
+                  fileRetryDelay = Math.min(fileRetryMaxMs, fileRetryDelay * 2)
+                  const jitter = Math.random() * Math.min(fileRetryDelay, fileRetryMaxMs - fileRetryDelay)
+                  fileRetryAt = Date.now() + fileRetryDelay + jitter
+                }
                 fileFailure = true
+                if (error instanceof JingworkFileSyncError) {
+                  fileRetryAt = Math.max(fileRetryAt, Date.now() + error.retryAfterMs)
+                  pauseFiles = error.status === 429 || error.status === 503
+                }
                 if (!failed) { failed = true; report(true, error instanceof Error ? error.message : 'File delivery unavailable') }
+                if (pauseFiles) break
               }
             }
             if (!sessionFilesFailed) {
@@ -127,6 +151,10 @@ export function startJingworkConversationSync(
               binding.uploadedFiles = []
               await save(state)
             }
+          }
+          if (!fileFailure) {
+            fileRetryDelay = intervalMs
+            fileRetryAt = 0
           }
           if (failed && !fileFailure) { failed = false; report(false) }
         }

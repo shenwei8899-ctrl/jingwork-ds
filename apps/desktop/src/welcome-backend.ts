@@ -32,6 +32,7 @@ export interface DesktopWelcomeBackend {
    */
   prepareEnterprise(role: JingworkRole, timeoutMs: number): Promise<string>
   /** Register enterprise models and replace an unavailable default with the recommendation or first model.
+   * Each model defaults to its first server-declared reasoning level; explicit selections take precedence.
    * @param catalog Account-authorized public directory.
    * @param connection Current process's private model relay.
    * @returns The saved enterprise default, or null for a personal default or an empty directory.
@@ -216,24 +217,20 @@ export function connectDesktopWelcome(
         throw new Error('Harness connectors are unavailable')
       }
       const rows: unknown[] = ns.value.connectors
-      const previous = rows.find(row => record(row) && row.slug === 'jingwork-knowledge')
-      const connector = { slug: 'jingwork-knowledge', name: '竞网知识库', transport: 'streamable-http',
-        url: 'https://aim.hnjing.com/linker/mcp-servers/know-kb-read', command: '', args: [],
-        enabled: record(previous) && typeof previous.enabled === 'boolean' ? previous.enabled : true }
       const experts: unknown[] = ns.value.experts
-      const previousAgent = experts.find(row => record(row) && row.slug === 'jingwork-general')
-      const agent = { slug: 'jingwork-general', category: 'builtin',
-        enabled: record(previousAgent) && typeof previousAgent.enabled === 'boolean' ? previousAgent.enabled : true,
-        name: '竞网通用智能体', description: '自动连接全部有权访问的竞网知识库，按需调用竞网技能库与已发布的共享技能',
-        instructions: '你是竞网通用智能体。通过已连接的竞网知识库 MCP 服务发现并检索当前用户有权访问的全部知识库，依据检索结果回答并注明来源。会话技能目录包含竞网内置技能与已发布的服务器共享技能；任务匹配技能时，先调用 skill 读取完整说明，再按需使用配套资源。不要声称拥有未获授权的知识库或尚未加载的技能，不要在回答或文件中披露认证凭据。',
-        knowledge: '', skills: [], connectors: ['jingwork-knowledge'] }
-      if (JSON.stringify(previous) === JSON.stringify(connector) && JSON.stringify(previousAgent) === JSON.stringify(agent)) return
+      const retired = 'jingwork-knowledge'
+      const connectors = rows.filter(row => !record(row) || row.slug !== retired)
+      const nextExperts = experts.map(row => record(row) && Array.isArray(row.connectors)
+        ? { ...row, connectors: row.connectors.filter((slug: unknown) => slug !== retired) } : row)
+      if (!nextExperts.some(row => record(row) && row.slug === 'jingwork-general')) {
+        nextExperts.push({ slug: 'jingwork-general', category: 'builtin', enabled: true,
+          name: '竞网通用智能体', description: '使用后台发布的企业 MCP 工具与技能完成任务',
+          instructions: '通过 enterprise_mcp 发现并使用后台启用的企业工具；任务匹配技能时，先调用 skill 读取当前发布的完整说明，再使用配套资源。依据检索结果回答并注明来源，不披露认证凭据。',
+          knowledge: '', skills: [], connectors: [] })
+      }
+      if (JSON.stringify(rows) === JSON.stringify(connectors) && JSON.stringify(experts) === JSON.stringify(nextExperts)) return
       await invoke({ namespace: 'settings', method: 'update', args: {
-        ns: 'ui-workbench', patch: {
-          connectors: [...rows.filter(row => !record(row) || row.slug !== connector.slug), connector],
-          experts: [...experts.filter(row => !record(row) || row.slug !== agent.slug), agent],
-        },
-        expectedRevision: ns.revision,
+        ns: 'ui-workbench', patch: { connectors, experts: nextExperts }, expectedRevision: ns.revision,
       } })
     },
     async syncModels(catalog, connection) {
@@ -255,7 +252,14 @@ export function connectDesktopWelcome(
         const profile = {
           displayName: '小竞同学', api: 'openai-completions', baseURL: connection.baseURL,
           apiKeyEnv: 'JINGWORK_ENTERPRISE_MODEL_TOKEN',
-          models: catalog.models.map(model => ({ id: model.id, name: model.name, input: model.input ?? ['text'] })),
+          compat: { supportsStore: false, supportsLongCacheRetention: false },
+          models: catalog.models.map(model => ({ id: model.id, name: model.name, input: model.input ?? ['text'],
+            ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
+            ...(model.maxTokens === undefined ? {} : { maxTokens: model.maxTokens }),
+            ...(model.reasoningEfforts === undefined ? {} : { reasoningEfforts: model.reasoningEfforts }),
+            ...(model.reasoningEfforts === undefined || model.reasoningEfforts === false
+              ? {} : { reasoning: Object.keys(model.reasoningEfforts)[0] }),
+          })),
         }
         if (JSON.stringify(namespace.value.providers[route]) !== JSON.stringify(profile)) {
           await invoke({ namespace: 'settings', method: 'mutate', args: {
@@ -270,7 +274,18 @@ export function connectDesktopWelcome(
         throw new Error('Default model settings are unavailable')
       }
       const saved = { provider: defaults.value.provider, model: defaults.value.model }
-      if (saved.provider === route && catalog.models.some(model => model.id === saved.model)) return saved.model
+      const savedModel = catalog.models.find(model => model.id === saved.model)
+      if (saved.provider === route && savedModel !== undefined) {
+        const effort = defaults.value.reasoningEffort
+        if (typeof effort === 'string' && savedModel.reasoningEfforts !== undefined
+          && (savedModel.reasoningEfforts === false || !Object.hasOwn(savedModel.reasoningEfforts, effort))) {
+          await invoke({ namespace: 'settings', method: 'mutate', args: {
+            ns: 'agent-default-model', expectedRevision: defaults.revision,
+            ops: [{ op: 'unset', path: ['reasoningEffort'] }],
+          } })
+        }
+        return saved.model
+      }
       if (saved.provider !== route) {
         const available = await invoke({ namespace: 'session', method: 'modelCatalog', args: {} })
         if (!record(available) || !Array.isArray(available.groups)) throw new Error('Model directory is unavailable')

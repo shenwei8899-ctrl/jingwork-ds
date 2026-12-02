@@ -666,14 +666,20 @@ it('applies API-key defaults through the desktop slot and shared configuration o
 for (const product of ['harness', 'jingwork'] as const) it(`uses the native Jingwork identity in ${product} without starting DeepSeek account surfaces`, async ({ start }) => {
   const name = vi.fn(async () => 'jingwork-user')
   const signOut = vi.fn(async () => {})
+  const openUserKeys = vi.fn(async () => {})
+  const defaultKey = vi.fn(async () => 'aimkey_fixture')
   vi.stubGlobal('dshDesktop', { protocolVersion: 1, product })
-  vi.stubGlobal('dshJingwork', { name, subscribe: () => () => {}, signOut, agents: async () => [] })
+  vi.stubGlobal('dshJingwork', { name, subscribe: () => () => {}, signOut, openUserKeys, defaultKey, agents: async () => [] })
   const c = await start()
   const nativeFace: object = c.ctx.slots.entries('settings.launcher')[0]!.inject!()
   const injected = nativeFace as
     import('../src/client/JingworkAccountMenu.tsx').JingworkAccountMenuInjected
   await vi.waitFor(() => { expect(injected.hooks.identity.getSnapshot()).toBe('jingwork-user') })
   expect(injected.guideAvailable).toBe(product === 'jingwork')
+  expect(c.ctx.slots.entries('settings.section').some(entry => entry.options.id === 'account')).toBe(false)
+  expect(defaultKey).not.toHaveBeenCalled()
+  await injected.openUserKeys()
+  expect(openUserKeys).toHaveBeenCalledOnce()
   expect(c.ctx.accountUi.getSnapshot()).toEqual({ view: undefined, failed: false })
   expect(c.mock.remote.account.getNotifications).not.toHaveBeenCalled()
   expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.component === AccountPlatformHost)).toBe(false)

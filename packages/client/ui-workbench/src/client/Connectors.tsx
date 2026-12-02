@@ -11,7 +11,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { Connector } from '../types.ts'
-import { CONNECTOR_CATALOG, builtinConnector, JINGWORK_KNOWLEDGE } from '../connector-catalog.ts'
+import { CONNECTOR_CATALOG, builtinConnector, RETIRED_ENTERPRISE_CONNECTOR } from '../connector-catalog.ts'
 import type { WorkbenchFace } from './page.tsx'
 import type { WorkbenchKey } from './locales.ts'
 import cardStyles from './card.module.css'
@@ -57,6 +57,10 @@ const categories = {
 } as const
 
 type Props = PropsLocale<'workbench'> & {
+  enterprise?: readonly { slug: string; name: string; description: string }[] | undefined
+  enterpriseError?: boolean | undefined
+  refreshEnterprise?: (() => Promise<void>) | undefined
+  listEnterpriseTools?: WorkbenchFace['listEnterpriseTools'] | undefined
   data: readonly Connector[]
   query: string
   writable: boolean
@@ -72,18 +76,23 @@ type Props = PropsLocale<'workbench'> & {
 type Draft = { row: Connector; original: string | undefined; revision: number | undefined }
 
 /** Live metadata belongs to the connector card and is cancelled when its settings change. */
-function ConnectorTools({ row, revision, listTools, t }: Pick<Props, 'revision' | 'listTools' | 't'> & { row: Connector }) {
+function ConnectorTools({ row, revision, listTools, listEnterpriseTools, t }: Pick<Props, 'revision' | 'listTools' | 'listEnterpriseTools' | 't'> & {
+  row: Pick<Connector, 'slug' | 'name'> & { url?: string }
+}) {
   const [catalog, setCatalog] = useState<Awaited<ReturnType<Props['listTools']>> | null>(null)
   const [open, setOpen] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     setCatalog(null)
-    void listTools(row.url, row.slug, controller.signal).then((result) => {
+    const request = row.url === undefined
+      ? listEnterpriseTools?.(row.slug, controller.signal) ?? Promise.resolve({ status: 'failed' as const, tools: [] })
+      : listTools(row.url, row.slug, controller.signal)
+    void request.then((result) => {
       if (!controller.signal.aborted) setCatalog(result)
     })
     return () => { controller.abort() }
-  }, [row.url, row.slug, revision, listTools, attempt])
+  }, [row, revision, listTools, listEnterpriseTools, attempt])
   return <>
     {catalog === null ? <span role="status">{t('connectorToolsLoading')}</span> : catalog.status !== 'connected' ? (
       <div className={css.toolNotice}>
@@ -169,7 +178,7 @@ export function Connectors(props: Props) {
     let credentialsSaved = false
     try {
       if (!selected || draft.original === undefined || replacing) {
-        const failure = await props.saveCredentials(draft.row.slug, selected ? credentials : { authorization: credentials.authorization?.trim() ?? '', linker_api_key: credentials.linker_api_key?.trim() ?? '' })
+        const failure = await props.saveCredentials(draft.row.slug, selected ? credentials : { authorization: credentials.authorization?.trim() ?? '' })
         if (failure) {
           setError(failure)
           return
@@ -223,7 +232,7 @@ export function Connectors(props: Props) {
     setTesting(true)
     setTestResult(null)
     try {
-      setTestResult(await props.testConnection(draft.row.url.trim(), credentials.authorization ?? '', draft.original ?? '', credentials.linker_api_key ?? ''))
+      setTestResult(await props.testConnection(draft.row.url.trim(), credentials.authorization ?? '', draft.original ?? ''))
     } finally {
       setTesting(false)
     }
@@ -231,6 +240,27 @@ export function Connectors(props: Props) {
   const saved = props.data.filter(row => row.enabled && matches(`${row.name} ${row.slug}`))
   return (
     <section className={css.catalog} aria-label={t('connectors')}>
+      {props.enterprise !== undefined || props.enterpriseError ? <section className={css.enterprise} aria-label={t('enterpriseMcp')}>
+        <div className={css.toolbar}>
+          <h2 className={css.sectionTitle}>{t('enterpriseMcp')}</h2>
+          {props.refreshEnterprise && <Button onClick={() => { void props.refreshEnterprise?.() }}>{t('refresh')}</Button>}
+        </div>
+        <p className={css.hint}>{t('enterpriseResourceHint')}</p>
+        {props.enterpriseError && <p role="alert">{t('enterpriseMcpError')}</p>}
+        <div className={css.grid}>
+          {props.enterprise?.filter(row => matches(`${row.name} ${row.slug} ${row.description}`)).map(row => (
+            <article className={`${cardStyles.surface} ${cardStyles.catalogSurface} ${css.card}`} key={row.slug}>
+              <header className={css.identity}><div>
+                <h2>{row.name}</h2><span className={css.badge}>{t('enterpriseResourceReady')}</span>
+              </div></header>
+              <p>{row.description}</p>
+              <ConnectorTools row={row} revision={props.revision} listTools={props.listTools}
+                listEnterpriseTools={props.listEnterpriseTools} t={t} />
+            </article>
+          ))}
+        </div>
+        {!props.enterpriseError && props.enterprise?.length === 0 && <p>{t('enterpriseMcpEmpty')}</p>}
+      </section> : null}
       <div className={css.toolbar}>
         <nav className={css.tabs} aria-label={t('connectors')}>
           {(['enabled', 'builtin'] as const).map(value => (
@@ -246,7 +276,7 @@ export function Connectors(props: Props) {
           ))}
         </nav>
         <Button variant="primary" disabled={!props.writable || busy || testing} onClick={() => {
-          open({ slug: `custom-${randomUUID().slice(0, 8)}`, name: '', transport: 'streamable-http', url: 'https://aim.hnjing.com/know/mcp', command: '', args: [], enabled: true })
+          open({ slug: `custom-${randomUUID().slice(0, 8)}`, name: '', transport: 'streamable-http', url: '', command: '', args: [], enabled: true })
         }}>{t('connectorConfigure')}</Button>
       </div>
       <p className={css.hint}>{t('connectorCredentialHint')}</p>
@@ -295,7 +325,7 @@ export function Connectors(props: Props) {
                 <p>{entry ? t(entry.descriptionKey) : row.url || row.transport}</p>
                 {!entry && row.transport === 'streamable-http' && <ConnectorTools row={row} revision={props.revision} listTools={props.listTools} t={t} />}
                 <div className={css.actions}>
-                  {row.slug !== JINGWORK_KNOWLEDGE.slug && <Tooltip label={t('edit')}>
+                  {row.slug !== RETIRED_ENTERPRISE_CONNECTOR && <Tooltip label={t('edit')}>
                     <Button
                       className={css.cardIconAction}
                       aria-label={t('edit')}
@@ -388,18 +418,14 @@ export function Connectors(props: Props) {
             <label>{t('connectorAuthorization')}
               <span className={css.authorizationField}>
                 <span aria-hidden="true">{t('connectorBearerPrefix')}</span>
-                <Input aria-label={t('connectorAuthorization')} required={draft.original === undefined} type="password" autoComplete="off" placeholder={t('connectorAuthorizationPlaceholder')} value={credentials.authorization ?? ''} disabled={busy || testing} onChange={(event) => {
+                <Input aria-label={t('connectorAuthorization')} required={draft.original === undefined} type="password" autoComplete="off" value={credentials.authorization ?? ''} disabled={busy || testing} onChange={(event) => {
                   setCredentials({ ...credentials, authorization: event.target.value.replace(/^Bearer\s+/i, '') })
                   setTestResult(null)
                 }} />
               </span>
             </label>
             <label>{t('connectorLinkerApiKey')}
-              <Input type="password" autoComplete="off" placeholder={t('connectorLinkerKeyPlaceholder')}
-                value={credentials.linker_api_key ?? ''} disabled={busy || testing} onChange={(event) => {
-                  setCredentials({ ...credentials, linker_api_key: event.target.value })
-                  setTestResult(null)
-                }} />
+              <Input type="password" autoComplete="off" value="••••••••" readOnly />
             </label>
             {draft.original !== undefined && <p>{t('connectorCustomSavedHeaders')}</p>}
             {testResult && <p role="status" className={testResult === 'connectorTestConnected' ? css.success : css.failure}>{t(testResult)}</p>}

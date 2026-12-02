@@ -104,6 +104,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
       if (disposed) return
       disposed = true
       this.definitions.delete(definition.id)
+      this.owner.emit('agent-preset/roster-changed')
       await record.ready
       if (record.generation !== undefined) {
         record.generation.retired = true
@@ -112,6 +113,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     }
     record.ready = this.activate(record)
     await record.ready
+    this.owner.emit('agent-preset/roster-changed')
     return unregister
   }
 

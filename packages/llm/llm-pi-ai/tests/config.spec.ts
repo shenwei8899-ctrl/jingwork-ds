@@ -31,6 +31,18 @@ describe('reasoning schema boundary', () => {
   it('rejects a level pi-ai does not know at the write that produced it', () => {
     expect(configWith({ reasoningEfforts: { ultra: 'x' } })).toThrow(/"off"/)
     expect(configWith({ reasoningEfforts: { high: 42 } })).toThrow()
+    expect(configWith({ reasoning: 'ultra' })).toThrow()
+  })
+
+  it('rejects model defaults that are absent from its advertised levels', () => {
+    for (const reasoningEfforts of [false as const, { high: 'high' }]) {
+      expect(() => {
+        assertServiceable({ providers: { acme: {
+          api: 'openai-completions', baseURL: 'https://acme.test',
+          models: [{ id: 'm', reasoning: 'max', reasoningEfforts }],
+        } } })
+      }).toThrow(/not an offered reasoning effort/)
+    }
   })
 
   it('keeps false distinguishable from an absent declaration', () => {

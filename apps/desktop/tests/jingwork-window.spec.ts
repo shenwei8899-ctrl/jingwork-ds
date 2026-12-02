@@ -1,7 +1,7 @@
 /** Remote login windows expose no native preload and retain the device attempt across transport recovery. */
 import { fileURLToPath } from 'node:url'
 import { expect, it, vi } from 'vitest'
-import { JingworkDesktopAuth } from '../src/jingwork-auth.ts'
+import { JingworkDesktopAuth, JingworkNetworkError } from '../src/jingwork-auth.ts'
 import { resolveDesktopLocale } from '../src/locale.ts'
 
 const state = vi.hoisted(() => ({
@@ -32,7 +32,7 @@ vi.mock('electron', () => ({
   dialog: { showMessageBox: state.dialog },
   shell: { openExternal: state.browser },
 }))
-const { openJingworkWelcome } = await import('../src/jingwork-window.ts')
+const { openJingworkWelcome, restoreJingworkAccount } = await import('../src/jingwork-window.ts')
 const cipher = { encrypt: (value: string) => Buffer.from(value), decrypt: (value: Uint8Array) => Buffer.from(value).toString() }
 function auth() {
   const client = new JingworkDesktopAuth({ url: 'http://127.0.0.1:45173', requestTimeoutMs: 1000 }, '/unused', cipher, fetch)
@@ -109,4 +109,38 @@ it.each(['darwin', 'win32', 'linux'] as const)('uses integrated login window chr
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('shows JW-Group guidance before startup and retries without restarting login', async () => {
+  const current = auth()
+  const restore = vi.spyOn(current.client, 'restore')
+    .mockRejectedValueOnce(new JingworkNetworkError(new TypeError('offline'))).mockResolvedValueOnce(true)
+  state.dialog.mockResolvedValueOnce({ response: 0 })
+  expect(await restoreJingworkAccount(resolveDesktopLocale('zh'), current.client)).toBe(true)
+  expect(restore).toHaveBeenCalledTimes(2)
+  expect(state.dialog).toHaveBeenLastCalledWith(expect.objectContaining({
+    message: '无法连接企业服务，请连接竞网内网 JW-Group 网络环境后重试',
+  }))
+  expect(current.begin).not.toHaveBeenCalled()
+})
+
+it('allows cancelling unavailable startup and preserves non-network errors', async () => {
+  const current = auth()
+  const restore = vi.spyOn(current.client, 'restore').mockRejectedValueOnce(new JingworkNetworkError(new Error('offline')))
+  state.dialog.mockResolvedValueOnce({ response: 1 })
+  expect(await restoreJingworkAccount(resolveDesktopLocale('zh'), current.client)).toBeNull()
+  restore.mockRejectedValueOnce(new Error('Invalid credential storage'))
+  await expect(restoreJingworkAccount(resolveDesktopLocale('zh'), current.client)).rejects.toThrow('Invalid credential storage')
+})
+
+it('shows the network guidance when browser authorization cannot start', async () => {
+  const current = auth()
+  current.begin.mockRejectedValueOnce(new JingworkNetworkError(new Error('offline')))
+  state.dialog.mockResolvedValueOnce({ response: 1 })
+  const calls = state.dialog.mock.calls.length
+  openJingworkWelcome(resolveDesktopLocale('zh'), current.client, vi.fn(async () => {}))
+  await vi.waitFor(() => { expect(state.dialog.mock.calls.length).toBe(calls + 1) })
+  expect(state.dialog).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+    message: '无法连接企业服务，请连接竞网内网 JW-Group 网络环境后重试',
+  }))
 })

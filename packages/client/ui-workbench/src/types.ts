@@ -114,6 +114,19 @@ export type WorkbenchSkillView = Omit<WorkbenchSkill, 'package'> & {
   /** Manifest and resources borrowed from the current configuration revision. */
   package?: { frontmatter: string; files: readonly { path: string; data: string; executable?: boolean }[] }
 }
+/** Backend-published enterprise Skill metadata and desktop availability. */
+export interface EnterpriseSkillCard {
+  id: ServerSkillId
+  slug: string
+  name: string
+  description: string
+  /** Library and category display labels maintained in backend package metadata. */
+  library?: string
+  category?: string
+  /** False when the backend requires its own runtime or a different package format. */
+  available?: boolean
+  unavailableReason?: string
+}
 /** Connector settings; HTTP bearer keys stay in the Host credential store. */
 export type Connector = {
   /** User-editable key used by references and imports. */

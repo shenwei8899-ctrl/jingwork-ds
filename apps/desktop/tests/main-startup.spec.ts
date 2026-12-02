@@ -16,7 +16,10 @@ import { en, zh, formatDesktopMessage } from '../src/locale.ts'
 import { DesktopUpdatePreparationError } from '../src/update-error.ts'
 import { writeCrashReport } from '../src/crash-report.ts'
 import { runOperationReportJob } from '../src/operation-report-job.ts'
-import { readJingworkLoginConfig } from '../src/jingwork-auth.ts'
+import { recoverLegacyAutomation } from '../src/jingwork-legacy-automation.ts'
+import { JingworkDesktopAuth, readJingworkLoginConfig } from '../src/jingwork-auth.ts'
+
+vi.mock('../src/jingwork-legacy-automation.ts', () => ({ recoverLegacyAutomation: vi.fn(async () => 0) }))
 
 type InvokeEvent = { sender?: unknown; senderFrame: { url: string } }
 type InvokeHandler = (event: InvokeEvent, ...args: unknown[]) => unknown
@@ -1727,6 +1730,49 @@ describe('desktop main startup', () => {
     expect(harness.app.setAsDefaultProtocolClient).toHaveBeenCalledExactlyOnceWith('jingwork')
     expect(harness.windows[0]!.options).toMatchObject({ webPreferences: { additionalArguments: ['--dsh-desktop-product=jingwork'] } })
     expect(applicationMenuItems().map(item => item.label)).toContain(formatDesktopMessage(en.cliCommandMenu, { command: 'jingwork' }))
+  })
+
+  it('finishes account recovery before starting the macOS Host', async () => {
+    vi.stubGlobal('process', { ...process, platform: 'darwin' })
+    vi.mocked(readJingworkLoginConfig).mockReturnValueOnce({ url: 'https://fixture.example/work', requestTimeoutMs: 60000 })
+    const restore = vi.spyOn(JingworkDesktopAuth.prototype, 'restore').mockResolvedValue(true)
+    const uid = vi.spyOn(JingworkDesktopAuth.prototype, 'accountId', 'get').mockReturnValue('fixture-user')
+    onTestFinished(() => { restore.mockRestore(); uid.mockRestore() })
+    let complete!: () => void
+    const waiting = new Promise<number>((resolve) => { complete = () => { resolve(0) } })
+    let entered!: () => void
+    const recovering = new Promise<void>((resolve) => { entered = resolve })
+    vi.mocked(recoverLegacyAutomation).mockImplementationOnce(async (input) => {
+      expect(input.accountHome).toContain(join('accounts', ''))
+      expect(input.legacyHome).not.toBe(input.accountHome)
+      entered()
+      return waiting
+    })
+    await import('../src/main.ts').then(({ startDesktop }) => { startDesktop('jingwork') })
+    await recovering
+    expect(harness.hosts).toHaveLength(0)
+    complete()
+    await harness.preparing.promise
+    harness.prepared.resolve()
+    await harness.hostStarted.promise
+    harness.hosts[0]!.ready.resolve()
+    await harness.navigated.promise
+    expect(recoverLegacyAutomation).toHaveBeenCalledOnce()
+  })
+
+  it('stops before Host startup when legacy task recovery fails', async () => {
+    vi.stubGlobal('process', { ...process, platform: 'darwin' })
+    vi.mocked(readJingworkLoginConfig).mockReturnValueOnce({ url: 'https://fixture.example/work', requestTimeoutMs: 60000 })
+    const restore = vi.spyOn(JingworkDesktopAuth.prototype, 'restore').mockResolvedValue(true)
+    const uid = vi.spyOn(JingworkDesktopAuth.prototype, 'accountId', 'get').mockReturnValue('fixture-user')
+    onTestFinished(() => { restore.mockRestore(); uid.mockRestore() })
+    vi.mocked(recoverLegacyAutomation).mockRejectedValueOnce(new Error('Fixture file conflict'))
+    await import('../src/main.ts').then(({ startDesktop }) => { startDesktop('jingwork') })
+    await harness.quitCompleted.promise
+    expect(harness.hosts).toHaveLength(0)
+    expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'error', title: en.legacyAutomationTitle, message: en.legacyAutomationFailed,
+    }))
   })
 
   it('uses the JingWork product name when quitting its desktop application', async () => {

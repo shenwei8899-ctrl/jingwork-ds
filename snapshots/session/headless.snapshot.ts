@@ -1,6 +1,7 @@
 /** Recorded-session replay through the shipped headless `dsh` profile. */
 
 import { startHttpMcpFixture } from '../../packages/mcp/mcp-client/tests/http-fixture.ts'
+import { startEnterpriseHttpFixture } from '../../packages/client/ui-workbench/tests/fixtures/enterprise-http.host.ts'
 import { chmod, cp, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -1421,6 +1422,7 @@ describe('headless recorded-session snapshots', () => {
       const mcpDemo = ['plugin-manager-mcp', 'mcp-template-error', 'mcp-oauth-error', 'mcp-tool-loading', 'linear-plugin', 'notion-plugin', 'tencent-docs-plugin'].includes(scenario.name)
         ? await startHttpMcpFixture({ rejectToolCalls: scenario.name === 'mcp-template-error', authorizationFailure: scenario.name === 'mcp-oauth-error' }) : undefined
       let result: Awaited<ReturnType<typeof runLoaderSmoke>>
+      const enterprise = scenario.name === 'enterprise-mcp' ? await startEnterpriseHttpFixture() : undefined
       try {
         result = await runLoaderSmoke({
           label: `${scenario.name} headless snapshot`,
@@ -1467,6 +1469,9 @@ describe('headless recorded-session snapshots', () => {
             NODE_OPTIONS: [process.env.NODE_OPTIONS, '--disable-warning=ExperimentalWarning'].filter(Boolean).join(' '),
             DSH_TELEMETRY_DISABLED: '1',
             ...(mcpDemo === undefined ? {} : { DSH_MCP_DEMO_URL: mcpDemo.url }),
+            ...(enterprise === undefined ? {} : {
+              DSH_KNOWLEDGE_URL: enterprise.url, DSH_KNOWLEDGE_TOKEN: 'fixture-enterprise-token', DSH_KNOWLEDGE_TIMEOUT_MS: '5000',
+            }),
           },
           prepare: async (cwd) => {
             if (scenario.manifest.workspace?.parent === 'outside-temp') assertWorkspaceOutsideTemp(cwd)
@@ -1648,6 +1653,7 @@ describe('headless recorded-session snapshots', () => {
         })
       } finally {
         await mcpDemo?.close()
+        await enterprise?.close()
         await rm(spillRoot, { recursive: true, force: true })
       }
 

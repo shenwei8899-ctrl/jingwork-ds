@@ -7,7 +7,7 @@ import welcomeVideo from './assets/jingwork-welcome.webm'
 import welcomePoster from './assets/jingwork-welcome.png'
 import css from './brand.module.css'
 
-/** Render the existing JingWork whale artwork at the size requested by the sidebar.
+/** Render the blue JingWork AI mascot at the size requested by the sidebar.
  * @param props Sidebar mark geometry.
  * @returns JingWork brand image.
  */
@@ -31,7 +31,7 @@ export function JingworkBrandName({ t }: PropsLocale<'workbench'>) {
  * @returns The original blue logo without a background fill.
  */
 export function JingworkSidebarLogo({ t }: PropsLocale<'workbench'>) {
-  return <img src={jingworkWordmark} alt={t('brandTitle')} width={176} height={44}
+  return <img src={jingworkWordmark} alt={t('brandTitle')} width={160} height={40}
     className={css.sidebarLogo} data-jingwork-sidebar-logo />
 }
 

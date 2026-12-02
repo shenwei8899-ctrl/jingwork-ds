@@ -20,7 +20,7 @@ export const DESKTOP_IPC = {
   jingworkOpenAgent: 'dsh-desktop:jingwork-open-agent',
   jingworkLogOperation: 'dsh-desktop:jingwork-log-operation',
   jingworkAccount: 'dsh-desktop:jingwork-account',
-  jingworkDefaultKey: 'dsh-desktop:jingwork-default-key',
+  jingworkOpenUserKeys: 'dsh-desktop:jingwork-open-user-keys',
   jingworkSignOut: 'dsh-desktop:jingwork-sign-out',
   fileSave: 'dsh-desktop:file-save',
   clipboardImageRead: 'dsh-desktop:clipboard-image-read',

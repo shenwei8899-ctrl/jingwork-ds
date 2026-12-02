@@ -1147,6 +1147,21 @@ Source: [`packages/core/agent-loop/src/index.ts`](../../packages/core/agent-loop
 
 ### `agent-preset/*` events
 
+<a id="agent-presetroster-changed--emit"></a>
+
+#### `agent-preset/roster-changed` — emit
+
+The selectable preset catalog changed after activation settled or a definition was removed.
+
+```ts cordis-catalog
+/** The selectable preset catalog changed after activation settled or a definition was removed.
+ * @mode emit
+ */
+'agent-preset/roster-changed'(): void
+```
+
+Source: [`packages/preset/agent-preset-registry/src/types.ts`](../../packages/preset/agent-preset-registry/src/types.ts)
+
 <a id="agent-presetselected--emit"></a>
 
 #### `agent-preset/selected` — emit

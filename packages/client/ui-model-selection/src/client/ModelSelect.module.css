@@ -48,26 +48,24 @@
 
 .triggerLabel {
   order: 1;
+  display: inline-flex;
+  align-items: center;
   flex: 0 1 auto;
   max-width: 100%;
+  min-width: 0;
+}
+
+.triggerName {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Effort value beside the model name (mock's 'High': same 13/20/400, caption
-   tone). Adaptive priority: the huge shrink factor makes the effort absorb
-   all deficit first — it ellipsizes away to nothing before the model name
-   loses a single pixel, and the chevron stays snug throughout. */
+/* Keep the selected effort visible while long model names ellipsize. */
 .triggerEffort {
-  order: 2;
-  flex-shrink: 1000;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   white-space: nowrap;
-  color: var(--dsw-alias-label-caption);
 }
 
 /* Keep the model glyph at the selector's trailing edge beside its visible name. */
@@ -82,12 +80,6 @@
   flex: 0 0 auto;
   color: var(--dsw-alias-label-caption);
   transition: transform 120ms ease;
-}
-
-/* Outside a composer, the trigger retains its text. */
-.triggerLabel,
-.triggerEffort {
-  display: var(--dsh-composer-model-text-display, block);
 }
 
 .chevronOpen {

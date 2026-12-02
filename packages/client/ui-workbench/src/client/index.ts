@@ -24,7 +24,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { connectorCredentialRef } from '../connector-catalog.ts'
 import { registerSessionResources } from './session-resources.ts'
 import { WorkbenchController } from './controller.ts'
-import type { ServerSkillId, WorkbenchSkill } from '../types.ts'
+import type { ServerSkillId, EnterpriseSkillCard, WorkbenchSkill } from '../types.ts'
 import { zh, en, ja, es, fr, de, ru, pt, type WorkbenchKey } from './locales.ts'
 
 type WorkbenchFactoryDefinition = {
@@ -98,7 +98,7 @@ export async function apply(ctx: Context): Promise<void> {
 function registerWorkbench(ctx: Context): void {
   const jingwork = (globalThis as typeof globalThis & {
     dshJingwork?: {
-      skills: () => Promise<{ id: ServerSkillId; slug: string; name: string; description: string }[]>
+      skills: () => Promise<EnterpriseSkillCard[]>
       submitSkill: (skill: WorkbenchSkill) => Promise<string>
       downloadSkill: (id: ServerSkillId) => Promise<WorkbenchSkill>
       knowledgeBases: () => Promise<{ id: string; name: string; description: string }[]>
@@ -123,6 +123,11 @@ function registerWorkbench(ctx: Context): void {
     },
     ...(jingwork === undefined ? {} : {
       listServerSkills: () => jingwork.skills(),
+      listServerConnectors: async () => {
+        const result = await ctx.remote.workbenchConnectors.enterpriseCatalog()
+        if (!result.ok) throw new Error('Enterprise MCP directory unavailable')
+        return result.value
+      },
       listKnowledgeBases: () => jingwork.knowledgeBases(),
       listEnterprise: async () => (await jingwork.agents()).map(agent => ({
         slug: enterprisePrefix + agent.id, name: agent.name, description: agent.description,
@@ -197,6 +202,14 @@ function registerWorkbench(ctx: Context): void {
     listConnectorTools: async (url, slug, signal) => {
       try {
         const result = await ctx.remote.workbenchConnectors.listTools(url, slug, signal)
+        return result.ok ? result.value : { status: 'failed', tools: [] }
+      } catch (_error: unknown) {
+        return { status: 'failed', tools: [] }
+      }
+    },
+    listEnterpriseTools: async (slug, signal) => {
+      try {
+        const result = await ctx.remote.workbenchConnectors.enterpriseTools(slug, signal)
         return result.ok ? result.value : { status: 'failed', tools: [] }
       } catch (_error: unknown) {
         return { status: 'failed', tools: [] }
@@ -363,6 +376,10 @@ function registerWorkbench(ctx: Context): void {
           controller.cancelPreview()
       }),
     'workbench: session navigation cancellation',
+  )
+  ctx.effect(
+    () => ctx.remote.$on('agent-preset/roster-changed', () => { void controller.load() }),
+    'workbench: preset readiness invalidation',
   )
   ctx.on('connection/reset', () => {
     void controller.load()

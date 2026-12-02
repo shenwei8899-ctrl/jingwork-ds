@@ -48,7 +48,9 @@ it('loads only published shared versions, keeps resource bytes, honors flags and
     if (request.headers.authorization !== 'Bearer private-fixture-token') { response.writeHead(401).end(); return }
     response.setHeader('Content-Type', 'application/json')
     if (request.url === '/skills') {
-      response.end(JSON.stringify([{ id: 'approved-version', slug: 'shared-example', name: 'Shared example', description: 'Shared example', frontmatter }]))
+      response.end(JSON.stringify([{ id: 'approved-version', slug: 'shared-example', name: 'Shared example', description: 'Shared example', frontmatter },
+        { id: 'legacy', slug: 'report_writer', name: 'Legacy text skill', description: 'Legacy text skill' },
+        { id: `shared:${'a'.repeat(74)}`, slug: 'a'.repeat(74), name: 'Backend format', description: 'Backend format', available: false }]))
       return
     }
     if (request.url !== '/skills/download?id=approved-version') { response.writeHead(400).end(); return }
@@ -65,6 +67,7 @@ it('loads only published shared versions, keeps resource bytes, honors flags and
   const provider = sharedJingworkSkills({ url: `http://127.0.0.1:${address.port}`, token: 'private-fixture-token', timeoutMs: 5000 }, root, new AbortController().signal)
   const rows = await provider.list({})
   if ('candidates' in rows || rows[0] === undefined) throw new Error('Missing approved Skill')
+  expect(rows.map(row => row.name)).toEqual(['shared-example', 'report_writer'])
   expect(downloads).toBe(0)
   expect(rows[0].invocation.modelInvocable).toBe(false)
   const loaded = await provider.get(rows[0], {})
@@ -78,7 +81,7 @@ it('loads only published shared versions, keeps resource bytes, honors flags and
     .toThrow('loopback HTTP')
 })
 
-it('publishes bundled Skills globally without sign-in and removes them when the application plugin stops', async () => {
+it('does not advertise a compiled enterprise catalog without sign-in', async () => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   onTestFinished(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
@@ -89,7 +92,7 @@ it('publishes bundled Skills globally without sign-in and removes them when the 
   await ctx.plugin(SkillRegistry)
   const mounted = ctx.plugin(library)
   await mounted.await()
-  expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(['global-demo'])
+  expect(await ctx.skills.list()).toEqual([])
   await mounted.dispose()
   expect(await ctx.skills.list()).toEqual([])
 })

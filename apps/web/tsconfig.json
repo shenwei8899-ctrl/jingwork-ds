@@ -24,6 +24,7 @@
   // cannot see both sides of the cordis Context merges).
   "exclude": [
     "tests/jingwork-default-model.e2e.ts",
+    "tests/jingwork-managed-models.e2e.ts",
     "tests/jingwork-general-agent.e2e.ts",
     "tests/jingwork-default-key.e2e.ts",
     "tests/jingwork-skill-library.e2e.ts",
@@ -34,6 +35,8 @@
     "tests/workbench-skills.e2e.ts",
     "tests/workbench-server-skills.e2e.ts",
     "tests/workbench.e2e.ts",
+    "tests/workbench-connector-auth.e2e.ts",
+    "tests/workbench-agent-readiness.e2e.ts",
     "tests/device-pairing.e2e.ts",
     "tests/pairing-completion.e2e.ts",
     "tests/pairing-recovery.e2e.ts",

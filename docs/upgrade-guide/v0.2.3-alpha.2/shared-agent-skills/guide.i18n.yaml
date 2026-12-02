@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.2/shared-agent-skills/guide.md
 /:
-  en: bfde1945f53a6a32
-  zh: 6d3abc194c6f711d
-/shared-agent-skills:
-  en: 1469eece33153dfc
-  zh: de16c98802de7ff1
-/shared-agent-skills/change:
-  en: 827b4787ad75da1e
-  zh: a5be0451863015c2
-/shared-agent-skills/migration:
-  en: 07b4faf45e607531
-  zh: eb166307d6befb52
+  en: 2ee8439304a0721b
+  zh: 9677263227ee0648
+/backend-managed-enterprise-resources:
+  en: 7ca45dc17b5dd20b
+  zh: 4cb6cf5fcc249180
+/backend-managed-enterprise-resources/change:
+  en: d279045e0ba7fa8c
+  zh: c95729169e5a416d
+/backend-managed-enterprise-resources/migration:
+  en: b7bb23d15eeb7817
+  zh: 5b876ab3f1080f2c

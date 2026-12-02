@@ -1,0 +1,3 @@
+- insert:
+    - id: enterprise-resources
+      name: '../../../packages/client/ui-workbench/tests/fixtures/enterprise-resources.host.ts'

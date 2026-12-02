@@ -11,6 +11,14 @@ import type {
   SettingsNamespaceView, SettingsPathOpView,
 } from '@deepseek-ai/dsh-api-remotes/client'
 
+/** Native enterprise route synchronized from the administrator's catalog. */
+export const ENTERPRISE_PROVIDER = {
+  provider: 'jingwork-enterprise',
+  settingsNs: 'llm-pi-ai',
+  settingsPath: ['providers', 'jingwork-enterprise'],
+  credentialRef: 'JINGWORK_ENTERPRISE_MODEL_TOKEN',
+} as const
+
 /** What one namespace write answered. */
 export type SettingsWriteOutcome =
   /** Committed; the view carries the stored user subtree and the new revision. */
@@ -71,19 +79,28 @@ export interface ModelsOperations {
  * Bind the page's Host operations to the plugin's own Remote namespaces.
  * @param ctx - the page plugin's context, which declares `remote.credentials`,
  * `remote.llm`, and `remote.settings` in its own `inject`.
- * @returns the callbacks the section and its cards are injected with.
+ * @param enterpriseModels - Whether the native account owns the enterprise route.
+ * @returns the callbacks the section and its cards are injected with; enterprise writes are refused locally.
  */
-export function createModelsOperations(ctx: ClientContext): ModelsOperations {
+export function createModelsOperations(ctx: ClientContext, enterpriseModels = false): ModelsOperations {
+  const managedMessage = (): string => ctx.locale.bind('settings.models')('managedNotice')
   return {
     storeCredential: async (ref, value) => {
+      if (enterpriseModels && ref === ENTERPRISE_PROVIDER.credentialRef) return managedMessage()
       const response = await ctx.remote.credentials.set(ref, value)
       return response.ok ? undefined : response.error.message
     },
     removeCredential: async (ref) => {
+      if (enterpriseModels && ref === ENTERPRISE_PROVIDER.credentialRef) return managedMessage()
       const response = await ctx.remote.credentials.unset(ref)
       return response.ok ? undefined : response.error.message
     },
     writeSettings: async (ns, ops, expectedRevision) => {
+      if (enterpriseModels && ns === ENTERPRISE_PROVIDER.settingsNs
+        && ops.some(op => op.path.slice(0, ENTERPRISE_PROVIDER.settingsPath.length)
+          .every((key, index) => key === ENTERPRISE_PROVIDER.settingsPath[index]))) {
+        return { kind: 'refused', message: managedMessage() }
+      }
       const response = await ctx.remote.settings.mutate(ns, ops, expectedRevision)
       if (response.ok) return { kind: 'written', view: response.value }
       const { code, message } = response.error

@@ -1,6 +1,8 @@
 /** Electron shell: desktop project ownership, custom protocol, windows, and lifecycle. */
 
 import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
+import { recoverLegacyAutomation } from './jingwork-legacy-automation.ts'
 import { installFileActions } from './file-actions.ts'
 import { configurationFailure, channelSaveFailure, configurationMessage } from './update-configuration.ts'
 import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
@@ -54,10 +56,10 @@ import { JingworkClientLogs, DESKTOP_LOG_OPERATIONS } from './jingwork-client-lo
 import { OperationJournal } from './operation-journal.ts'
 import { runOperationReportJob, type OperationReportJobResult } from './operation-report-job.ts'
 import { openWelcomeWindow } from './welcome-window.ts'
-import { JingworkDesktopAuth, readJingworkLoginConfig } from './jingwork-auth.ts'
+import { JingworkDesktopAuth, readJingworkLoginConfig, type JingworkModelCatalog } from './jingwork-auth.ts'
 import { startJingworkConversationSync } from './jingwork-conversation-sync.ts'
 import { startJingworkKnowledge } from './jingwork-knowledge.ts'
-import { openJingworkWelcome } from './jingwork-window.ts'
+import { openJingworkWelcome, restoreJingworkAccount } from './jingwork-window.ts'
 import { WELCOME_IPC, needsWelcome, type WelcomeNotice } from './welcome-api.ts'
 import { connectDesktopWelcome, type DesktopWelcomeBackend } from './welcome-backend.ts'
 import { DesktopUpdateJournal } from './update-journal.ts'
@@ -415,7 +417,9 @@ async function main(product: DesktopProduct): Promise<void> {
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
   const resources = runtimeResources()
   let initialJingworkLogin: BrowserWindow | undefined
-  if (jingworkAuth !== undefined && !await jingworkAuth.restore()) {
+  const restored = jingworkAuth === undefined ? false : await restoreJingworkAccount(currentDesktopLocale(), jingworkAuth)
+  if (restored === null) { app.quit(); return }
+  if (jingworkAuth !== undefined && !restored) {
     await new Promise<void>((resolve) => {
       const login = openJingworkWelcome(currentDesktopLocale(), jingworkAuth, () => {
         resolve()
@@ -436,6 +440,31 @@ async function main(product: DesktopProduct): Promise<void> {
     if (uid === undefined) throw new Error('Enterprise sign-in is required before selecting account data')
     accountHome = join(app.getPath('userData'), 'accounts',
       createHash('sha256').update(jingworkAuth.origin + '/' + uid).digest('hex'), 'harness')
+  }
+  if (accountHome !== undefined && jingworkAuth !== undefined && process.platform === 'darwin') {
+    const locale = currentDesktopLocale()
+    try {
+      await recoverLegacyAutomation({
+        legacyHome: join(homedir(), '.jingwork'), accountHome, userData: app.getPath('userData'),
+        confirm: async (count) => {
+          const result = await dialog.showMessageBox({
+            type: 'question', title: locale.messages.legacyAutomationTitle,
+            message: locale.messages.legacyAutomationTitle,
+            detail: formatDesktopMessage(locale.messages.legacyAutomationDetail, {
+              count: String(count), account: jingworkAuth.name ?? jingworkAuth.accountId ?? '', origin: jingworkAuth.origin,
+            }),
+            buttons: [locale.messages.legacyAutomationRestore, locale.messages.cancel], defaultId: 1, cancelId: 1,
+            noLink: true,
+          })
+          return result.response === 0
+        },
+      })
+    } catch (_recoveryFailed) {
+      await dialog.showMessageBox({ type: 'error', title: locale.messages.legacyAutomationTitle,
+        message: locale.messages.legacyAutomationFailed })
+      app.quit()
+      return
+    }
   }
   if (accountHome !== undefined) {
     process.env.DSH_HOME = accountHome
@@ -469,7 +498,8 @@ async function main(product: DesktopProduct): Promise<void> {
     ? undefined
     : await startJingworkKnowledge(jingworkAuth, jingworkConfig.requestTimeoutMs)
   app.on('will-quit', () => { void knowledgeRelay?.dispose() })
-  const modelRelay = jingworkAuth === undefined ? undefined : await startJingworkModels(jingworkAuth)
+  const modelRelay = jingworkAuth === undefined ? undefined
+    : await startJingworkModels(jingworkAuth, () => currentDesktopLocale().messages.jingworkNetworkRequired)
   app.on('will-quit', () => { void modelRelay?.dispose() })
   let hostEnvironment: NodeJS.ProcessEnv = process.env
   const prepareHostEnvironment = async (): Promise<void> => { hostEnvironment = await loginShell }
@@ -563,6 +593,21 @@ async function main(product: DesktopProduct): Promise<void> {
   const browserGuests = new DesktopBrowserGuests(() => hostUrl)
   let injections: readonly unknown[] = []
   let welcomeBackend: DesktopWelcomeBackend | undefined
+  let modelSynchronization: Promise<{ catalog: JingworkModelCatalog; selectedModel: string | null }> | undefined
+  const synchronizeEnterpriseModels = (): Promise<{ catalog: JingworkModelCatalog; selectedModel: string | null }> => {
+    if (modelSynchronization !== undefined) return modelSynchronization
+    const auth = jingworkAuth, owner = welcomeBackend, relay = modelRelay
+    const account = auth?.accountId
+    if (auth === undefined || owner === undefined || relay === undefined || account === undefined) return Promise.reject(new Error('Enterprise models are unavailable'))
+    modelSynchronization = (async () => {
+      const catalog = await auth.models()
+      if (auth.accountId !== account || welcomeBackend !== owner) throw new Error('Enterprise model account changed')
+      const selectedModel = await owner.syncModels(catalog, relay)
+      return { catalog, selectedModel }
+    })().finally(() => { modelSynchronization = undefined })
+    return modelSynchronization
+  }
+
   let reportedLaunch = false
   let analyticsEnabled = false
   const track = async <K extends keyof ProductEventMap>(eventName: K, attributes: ProductEventMap[K]): Promise<void> => {
@@ -643,10 +688,10 @@ async function main(product: DesktopProduct): Promise<void> {
               console.warn(failed
                 ? `Jingwork conversation log sync paused (${reason ?? 'unknown'}). Local chat is retained. Check connection, sign-in and local storage.`
                 : 'Jingwork conversation log sync resumed.')
-            })
+            }, jingworkConfig.conversationFileRetryMaxMs)
         }
         if (jingworkAuth !== undefined && modelRelay !== undefined) {
-          try { await welcomeBackend.syncModels(await jingworkAuth.models(), modelRelay) }
+          try { await synchronizeEnterpriseModels() }
           catch (_error) { console.warn('Enterprise model synchronization failed. Refresh models in Settings to retry.') }
         }
         if (jingworkAuth !== undefined) {
@@ -808,7 +853,7 @@ async function main(product: DesktopProduct): Promise<void> {
   const manifest: unknown = JSON.parse(await readFile(join(app.getAppPath(), 'package.json'), 'utf8'))
   const packagedChannel = desktopUpdateChannel(manifest)
   const internalUpdate = desktopInternalUpdate(manifest, process.platform)
-  const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), packagedChannel)
+  const channelSettings = new DesktopUpdateSettings(app.getPath('userData'))
   const initialChannel = await channelSettings.load()
   channelState = { channel: initialChannel.kind === 'ready' ? initialChannel.channel : null,
     packagedChannel, changing: false,
@@ -978,28 +1023,25 @@ async function main(product: DesktopProduct): Promise<void> {
     if (jingworkAuth === undefined || modelRelay === undefined || welcomeBackend === undefined) {
       throw new Error('Enterprise models are unavailable')
     }
-    const catalog = await jingworkAuth.models()
-    const selectedModel = await welcomeBackend.syncModels(catalog, modelRelay)
+    const { catalog, selectedModel } = await synchronizeEnterpriseModels()
     return { ...catalog, selectedModel }
   })
   ipcMain.handle(DESKTOP_IPC.jingworkSetModel, async (event, model: unknown) => {
     assertMainApplication(event)
     if (jingworkAuth === undefined || modelRelay === undefined || welcomeBackend === undefined
       || typeof model !== 'string') throw new Error('Invalid enterprise model')
-    const catalog = await jingworkAuth.models()
+    const { catalog } = await synchronizeEnterpriseModels()
     if (!catalog.models.some(item => item.id === model)) throw new Error('Enterprise model is no longer available')
-    await welcomeBackend.syncModels(catalog, modelRelay)
     await welcomeBackend.setEnterpriseModel(model)
   })
   ipcMain.handle(DESKTOP_IPC.jingworkAccount, (event) => {
     assertMainApplication(event)
     return jingworkAuth?.name ?? null
   })
-  ipcMain.handle(DESKTOP_IPC.jingworkDefaultKey, async (event) => {
+  ipcMain.handle(DESKTOP_IPC.jingworkOpenUserKeys, async (event) => {
     assertMainApplication(event)
-    if (jingworkAuth === undefined || welcomeBackend === undefined) throw new Error('Enterprise sign-in is required')
-    await welcomeBackend.syncKnowledgeConnector()
-    return (await jingworkAuth.defaultKey()).key
+    if (jingworkAuth === undefined) throw new Error('Enterprise sign-in is required')
+    await shell.openExternal(jingworkAuth.userKeysUrl)
   })
   ipcMain.handle(DESKTOP_IPC.jingworkSignOut, async (event) => {
     assertMainApplication(event)
@@ -1533,6 +1575,11 @@ async function main(product: DesktopProduct): Promise<void> {
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
     window.on('focus', automaticCheck)
+    window.on('focus', () => {
+      if (jingworkAuth?.accountId !== undefined && welcomeBackend !== undefined) {
+        void synchronizeEnterpriseModels().catch(() => { console.warn('Enterprise model synchronization failed. Refresh models in Settings to retry.') })
+      }
+    })
     // Closing hides: the page and the Host keep running, and the next show resumes the same document.
     window.on('close', (event) => {
       if (quitting || shellInstallerOwnsQuit || sessionEnding) return
@@ -1823,7 +1870,7 @@ async function main(product: DesktopProduct): Promise<void> {
       if (quitting || !enteredWorkspace) return
       if (active) {
         if (modelRelay !== undefined && welcomeBackend !== undefined) {
-          await welcomeBackend.syncModels(await jingworkAuth.models(), modelRelay)
+          await synchronizeEnterpriseModels()
         }
         return
       }

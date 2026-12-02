@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-deliverables/types'
 import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { AgentPresetRow } from '@deepseek-ai/dsh-agent-preset-registry/types'
 import type { WorkspaceDirectoryListing } from '@deepseek-ai/dsh-api-workspace-files/types'
-import type { Connector, Expert, ExpertTeam, ServerSkillId, WorkbenchData, WorkbenchSkill } from '../types.ts'
+import type { Connector, Expert, ExpertTeam, EnterpriseSkillCard, WorkbenchData, WorkbenchSkill } from '../types.ts'
 import { validateWorkbench } from '../validation.ts'
 import { resolveExpert } from '../expert.ts'
 import type { WorkbenchKey } from './locales.ts'
@@ -35,8 +35,12 @@ export interface LibrarySession {
 }
 /** Data fetched from the Host, owned by this controller rather than copied into a view store. */
 export interface WorkbenchSnapshot {
+  /** Backend-managed MCP metadata, separate from editable profile settings. */
+  serverConnectors?: readonly { slug: string; name: string; description: string }[]
+  /** MCP directory read failed independently of the other catalogs. */
+  serverConnectorsError?: boolean
   /** Approved enterprise skills, present only for native enterprise profiles. */
-  serverSkills?: readonly { id: ServerSkillId; slug: string; name: string; description: string }[]
+  serverSkills?: readonly EnterpriseSkillCard[]
   /** Server skill reads failed independently of the local configuration. */
   serverSkillsError?: boolean
   /** A native shared-skill catalog read is in progress. */
@@ -61,8 +65,10 @@ export interface WorkbenchSnapshot {
 }
 /** Settings and file commands supplied by the plugin's injected services. */
 export interface WorkbenchPorts {
+  /** Read the enterprise MCP directory through the account-bound Host. */
+  listServerConnectors?: () => Promise<{ slug: string; name: string; description: string }[]>
   /** Read approved skill metadata through the native credential owner. */
-  listServerSkills?: () => Promise<{ id: ServerSkillId; slug: string; name: string; description: string }[]>
+  listServerSkills?: () => Promise<EnterpriseSkillCard[]>
   form: ConfigForm<WorkbenchData>
   /** Restore the composition default before removing the selected preset; refuse stale selections. */
   restoreDefault: (preset: string) => Promise<WorkbenchKey | null>
@@ -103,6 +109,7 @@ export class WorkbenchController {
   private generation = 0
   private rosterGeneration = 0
   private serverSkillsGeneration = 0
+  private serverConnectorsGeneration = 0
   private libraryGeneration = 0
   constructor(private readonly ports: WorkbenchPorts) {
     this.form = ports.form
@@ -110,25 +117,46 @@ export class WorkbenchController {
   private patch(value: Partial<WorkbenchSnapshot>): void {
     this.source.set({ ...this.source.getSnapshot(), ...value })
   }
-  /** Read current roster diagnostics without replacing saved configurations. */
+  /** Refresh catalogs independently; local readiness remains available when enterprise reads fail or wait. */
   async load(): Promise<void> {
     const generation = ++this.rosterGeneration
-    try {
-      const [result, enterprise, models, knowledgeBases] = await Promise.all([
-        this.ports.listPresets(), this.ports.listEnterprise?.(), this.ports.listModels?.(), this.ports.listKnowledgeBases?.(),
-        this.loadServerSkills(),
-      ])
-      if (this.abort.signal.aborted || generation !== this.rosterGeneration) return
-      if (models && !models.ok) throw new Error(models.error.message)
+    const current = (): boolean => !this.abort.signal.aborted && generation === this.rosterGeneration
+    const roster = (async () => {
+      const result = await this.ports.listPresets()
       if (!result.ok) throw new Error(result.error.message)
-      this.patch({
-        roster: result.value.presets, error: null,
-        ...(models?.ok ? { models: models.value } : {}),
-        ...(enterprise === undefined ? {} : { enterprise }),
-        ...(knowledgeBases === undefined ? {} : { knowledgeBases }),
-      })
+      if (current()) this.patch({ roster: result.value.presets })
+    })()
+    const models = (async () => {
+      const result = await this.ports.listModels?.()
+      if (result && !result.ok) throw new Error(result.error.message)
+      if (current() && result?.ok) this.patch({ models: result.value })
+    })()
+    const enterprise = (async () => {
+      const value = await this.ports.listEnterprise?.()
+      if (current() && value !== undefined) this.patch({ enterprise: value })
+    })()
+    const knowledge = (async () => {
+      const value = await this.ports.listKnowledgeBases?.()
+      if (current() && value !== undefined) this.patch({ knowledgeBases: value })
+    })()
+    const results = await Promise.allSettled([
+      roster, models, enterprise, knowledge, this.loadServerSkills(), this.loadServerConnectors(),
+    ])
+    if (current()) this.patch({ error: results.some(result => result.status === 'rejected') ? 'loadError' : null })
+  }
+  /** Refresh enterprise MCP metadata independently of local resources.
+   * @returns Once current metadata or its failure state is published.
+   */
+  async loadServerConnectors(): Promise<void> {
+    if (!this.ports.listServerConnectors) return
+    const generation = ++this.serverConnectorsGeneration
+    try {
+      const serverConnectors = await this.ports.listServerConnectors()
+      if (!this.abort.signal.aborted && generation === this.serverConnectorsGeneration) {
+        this.patch({ serverConnectors, serverConnectorsError: false })
+      }
     } catch (_error) {
-      if (!this.abort.signal.aborted && generation === this.rosterGeneration) this.patch({ error: 'loadError' })
+      if (!this.abort.signal.aborted && generation === this.serverConnectorsGeneration) this.patch({ serverConnectorsError: true })
     }
   }
   /** Refresh approved shared skills independently of models and enterprise agents.

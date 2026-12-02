@@ -205,3 +205,11 @@
   flex: 1;
   min-width: 0;
 }
+.enterprise {
+  margin-bottom: 24px;
+}
+.sectionTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}

@@ -6,10 +6,15 @@ import {
 
 /** English strings (the key-set source of truth for this pair). */
 export const en = {
+  managedDetails: 'Configuration details',
+  view: 'View',
+  viewProvider: 'View {provider}',
+  managedTag: 'Managed',
+  managedNotice: 'Configured by your administrator. View only; change these settings in the enterprise console.',
   enterpriseTitle: 'Enterprise models',
   enterpriseRefresh: 'Refresh',
   enterpriseIntro: 'Choose an enterprise model configured by your administrator.',
-  enterpriseFailed: 'Could not update enterprise models. Check sign-in and retry.',
+  enterpriseFailed: 'Could not update enterprise models. Connect to the Jingwang JW-Group intranet, check sign-in and retry.',
   enterpriseEmpty: 'No enterprise models are available. Contact your administrator.',
   enterpriseUse: 'Set as default for new conversations',
   enterpriseSelected: 'Current default',
@@ -195,10 +200,15 @@ export type ModelsKey = keyof typeof en
 
 /** Chinese strings (same keys as {@link en}). */
 export const zh: { [Key in keyof typeof en]: string } = {
+  managedDetails: '配置详情',
+  view: '查看',
+  viewProvider: '查看 {provider}',
+  managedTag: '后台下发',
+  managedNotice: '后台统一配置，仅供查看；如需调整，请在企业后台修改',
   enterpriseTitle: '服务端模型',
   enterpriseRefresh: '刷新列表',
   enterpriseIntro: '使用管理员配置的企业模型，无需填写 API 密钥',
-  enterpriseFailed: '企业模型操作未完成，请检查登录状态后重试',
+  enterpriseFailed: '企业模型操作未完成，请确认已连接竞网内网 JW-Group，并检查登录状态后重试',
   enterpriseEmpty: '暂无可用企业模型，请联系管理员配置',
   enterpriseUse: '设为新会话默认',
   enterpriseSelected: '已设为默认',
@@ -381,6 +391,11 @@ export const zh: { [Key in keyof typeof en]: string } = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  managedDetails: '設定の詳細',
+  view: '表示',
+  viewProvider: '{provider}を表示',
+  managedTag: '管理者設定',
+  managedNotice: '管理者が設定しています。表示のみ可能です。変更は企業管理画面で行ってください。',
   enterpriseTitle: '企業モデル',
   enterpriseRefresh: '更新',
   enterpriseIntro: '管理者が設定した企業モデルを選択します。',
@@ -567,6 +582,11 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  managedDetails: 'Detalles de configuración',
+  view: 'Ver',
+  viewProvider: 'Ver {provider}',
+  managedTag: 'Administrado',
+  managedNotice: 'Configurado por el administrador. Solo lectura; cambia la configuración en la consola empresarial.',
   enterpriseTitle: 'Modelos de empresa',
   enterpriseRefresh: 'Actualizar',
   enterpriseIntro: 'Elige un modelo configurado por el administrador.',
@@ -753,6 +773,11 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  managedDetails: 'Détails de la configuration',
+  view: 'Consulter',
+  viewProvider: 'Consulter {provider}',
+  managedTag: 'Administré',
+  managedNotice: 'Configuré par votre administrateur. Lecture seule ; modifiez ces paramètres dans la console entreprise.',
   enterpriseTitle: 'Modèles entreprise',
   enterpriseRefresh: 'Actualiser',
   enterpriseIntro: 'Choisissez un modèle configuré par votre administrateur.',
@@ -939,6 +964,11 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  managedDetails: 'Konfigurationsdetails',
+  view: 'Ansehen',
+  viewProvider: '{provider} ansehen',
+  managedTag: 'Verwaltet',
+  managedNotice: 'Vom Administrator konfiguriert. Nur Lesen; Änderungen erfolgen in der Unternehmenskonsole.',
   enterpriseTitle: 'Unternehmensmodelle',
   enterpriseRefresh: 'Aktualisieren',
   enterpriseIntro: 'Wählen Sie ein vom Administrator konfiguriertes Modell.',
@@ -1125,6 +1155,11 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  managedDetails: 'Сведения о конфигурации',
+  view: 'Просмотр',
+  viewProvider: 'Просмотр {provider}',
+  managedTag: 'Управляется',
+  managedNotice: 'Настроено администратором. Только просмотр; изменения выполняются в корпоративной консоли.',
   enterpriseTitle: 'Корпоративные модели',
   enterpriseRefresh: 'Обновить',
   enterpriseIntro: 'Выберите модель, настроенную администратором.',
@@ -1311,6 +1346,11 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  managedDetails: 'Detalhes da configuração',
+  view: 'Ver',
+  viewProvider: 'Ver {provider}',
+  managedTag: 'Gerenciado',
+  managedNotice: 'Configurado pelo administrador. Somente leitura; altere as configurações no console empresarial.',
   enterpriseTitle: 'Modelos empresariais',
   enterpriseRefresh: 'Atualizar',
   enterpriseIntro: 'Escolha um modelo configurado pelo administrador.',

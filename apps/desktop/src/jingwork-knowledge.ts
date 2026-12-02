@@ -31,21 +31,43 @@ export async function startJingworkKnowledge(auth: JingworkDesktopAuth, timeoutM
       response.writeHead(400).end()
       return
     }
+    const cancelled = new AbortController()
+    response.once('close', () => { if (!response.writableFinished) cancelled.abort() })
+    const signal = AbortSignal.any([abort.signal, cancelled.signal, AbortSignal.timeout(timeoutMs)])
     const id = url.searchParams.get('id')
     const query = url.searchParams.get('query')
-    const headersOnly = request.method === 'GET' && url.pathname === '/connector-headers'
     let operation: Promise<unknown>
-    if (request.method === 'GET' && url.pathname === '/skills') {
-      operation = auth.skills(abort.signal)
-    } else if (request.method === 'GET' && url.pathname === '/skills/download' && id && id.length <= 80) {
-      operation = auth.downloadSkill(id, abort.signal)
-    } else if (headersOnly) {
-      operation = auth.defaultKey(abort.signal).then(value => ({
-        Authorization: /^Bearer\s/i.test(value.authorization) ? value.authorization : `Bearer ${value.authorization}`,
-        'X-Linker-Api-Key': value.key,
-      }))
+    const slug = url.searchParams.get('slug')
+    if (request.method === 'POST' && url.pathname === '/connector-default-key') {
+      operation = auth.defaultKey(signal).then(({ key }) => ({ key }))
+    } else if (request.method === 'GET' && url.pathname === '/mcp') {
+      operation = auth.enterpriseMcp(undefined, undefined, signal)
+    } else if (request.method === 'GET' && url.pathname === '/knowledge-bases') {
+      operation = auth.knowledgeBases(signal)
+    } else if (request.method === 'GET' && url.pathname === '/mcp/tools' && slug && slug.length <= 256) {
+      operation = auth.enterpriseMcp(slug, undefined, signal)
+    } else if (request.method === 'POST' && url.pathname === '/mcp/call' && slug && slug.length <= 256) {
+      operation = (async () => {
+        const chunks: Buffer[] = []
+        let size = 0
+        for await (const chunk of request as AsyncIterable<Uint8Array>) {
+          size += chunk.byteLength
+          if (size > 1024 * 1024) throw new Error('Enterprise MCP arguments exceed the request limit')
+          chunks.push(Buffer.from(chunk))
+        }
+        const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        if (typeof value !== 'object' || value === null || !('name' in value) || typeof value.name !== 'string'
+          || !('arguments' in value) || typeof value.arguments !== 'object' || value.arguments === null || Array.isArray(value.arguments)) {
+          throw new Error('Invalid enterprise MCP call')
+        }
+        return auth.enterpriseMcp(slug, { name: value.name, arguments: value.arguments as Record<string, unknown> }, signal)
+      })()
+    } else if (request.method === 'GET' && url.pathname === '/skills') {
+      operation = auth.skills(signal)
+    } else if (request.method === 'GET' && url.pathname === '/skills/download' && id && id.length <= 256) {
+      operation = auth.downloadSkill(id, signal)
     } else if (request.method === 'GET' && url.pathname === '/retrieve' && id && query && id.length <= 256 && query.length <= 8192) {
-      operation = auth.retrieveKnowledge(id, query, abort.signal)
+      operation = auth.retrieveKnowledge(id, query, signal)
     } else {
       response.writeHead(400).end()
       return
@@ -55,7 +77,7 @@ export async function startJingworkKnowledge(auth: JingworkDesktopAuth, timeoutM
       response.end(JSON.stringify(value))
     }).catch((_error: unknown) => {
       response.writeHead(502, { 'Content-Type': 'application/json' })
-      response.end(JSON.stringify({ error: 'Knowledge retrieval failed. Check account permissions and retry.' }))
+      response.end(JSON.stringify({ error: 'Enterprise resource request failed. Check sign-in and backend configuration. A tool call may have completed; do not automatically retry writes.' }))
     }).finally(() => { pending.delete(task) })
     pending.add(task)
   })

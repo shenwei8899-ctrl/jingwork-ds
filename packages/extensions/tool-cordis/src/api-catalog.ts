@@ -5551,6 +5551,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'payload', description: '.error - persistence, setup, or publication failure.' }],
   },
   {
+    name: 'agent-preset/roster-changed',
+    mode: 'emit',
+    signature: '\'agent-preset/roster-changed\'(): void',
+    summary: 'The selectable preset catalog changed after activation settled or a definition was removed.',
+    description: 'The selectable preset catalog changed after activation settled or a definition was removed.',
+    parameters: [],
+  },
+  {
     name: 'agent-preset/selected',
     mode: 'emit',
     signature: '\'agent-preset/selected\'(sessionId: SessionId, agentPreset: string): void',

@@ -94,6 +94,10 @@ describe('Remote event Host source', () => {
     const first = sourceOf(gateway)(firstAbort.signal)[Symbol.asyncIterator]()
     const second = sourceOf(gateway)(secondAbort.signal)[Symbol.asyncIterator]()
 
+    emitRaw(ctx, 'agent-preset/roster-changed', [])
+    await expect(first.next()).resolves.toEqual({ done: false, value: { event: 'agent-preset/roster-changed', args: [] } })
+    await expect(second.next()).resolves.toEqual({ done: false, value: { event: 'agent-preset/roster-changed', args: [] } })
+
     emitRaw(ctx, 'settings/document-updated', ['ui-theme', 1])
     await expect(first.next()).resolves.toEqual({
       done: false,

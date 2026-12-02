@@ -712,6 +712,29 @@ describe('provider profile lifecycle', () => {
     })
   })
 
+  it('uses each model default before the route default and preserves an explicit selection', async () => {
+    vi.stubEnv('PI_TEST_KEY', 'test-key')
+    const server = await mockServer([{ events: textEvents }, { events: textEvents }, { events: textEvents }])
+    const ctx = new Context()
+    await ctx.plugin(LlmRuntime)
+    await ctx.plugin(LlmPiAi, { providers: { 'acme-gateway': {
+      apiKeyEnv: 'PI_TEST_KEY', api: 'openai-completions', baseURL: `${server.url}/v1`, reasoning: 'high',
+      models: [
+        { id: 'first', reasoning: 'max', reasoningEfforts: { max: 'ultra', high: 'high' } },
+        { id: 'second', reasoning: 'low', reasoningEfforts: { low: 'low', high: 'high' } },
+      ],
+    } } })
+    for (const [model, effort] of [['first', 'max'], ['second', 'low']] as const) {
+      const prepared = await ctx.llm.prepareCall({ provider: 'acme-gateway', model })
+      expect(prepared.config.reasoningEffort).toBe(effort)
+      expect(prepared.adapterDefaults.reasoningEffort).toBe(true)
+      await expect(ctx.llm.resolveModelInfo('acme-gateway', model)).resolves.toMatchObject({ reasoning: { defaultEffort: effort } })
+      await assemble(ctx, { provider: 'acme-gateway', model, messages: [] })
+    }
+    await assemble(ctx, { provider: 'acme-gateway', model: 'first', messages: [], reasoningEffort: brandString<ReasoningEffortId>('high') })
+    expect(server.requests).toMatchObject([{ reasoning_effort: 'ultra' }, { reasoning_effort: 'low' }, { reasoning_effort: 'high' }])
+  })
+
   it('sends the declared wire spelling and refuses undeclared levels before network I/O', async () => {
     vi.stubEnv('PI_TEST_KEY', 'test-key')
     const server = await mockServer([{ events: textEvents }])

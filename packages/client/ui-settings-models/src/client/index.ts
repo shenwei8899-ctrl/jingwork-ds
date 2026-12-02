@@ -96,13 +96,13 @@ export function apply(ctx: ClientContext, config: SyncedConfig<ModelsConfig>): v
   const schema = createSettingsSchemaOperations(ctx.settingsSchema)
   // Bound once here, where the Remote namespaces are declared in this plugin's
   // own `inject`; the cards receive callbacks and never a context.
-  const operations = createModelsOperations(ctx)
   const controller = new ModelsSettingsStore(ctx, schema, ctx.configForms.describe())
   // Registration-time text (the nav label thunk) and the inject faces share
   // one bound translate; copy freshness rides the locale revision.
   const t = ctx.locale.bind(NS) as ModelsSectionInjected['t']
   const enterprise = (globalThis as typeof globalThis & { dshJingwork?: Partial<EnterpriseModelBridge> }).dshJingwork
   const enterpriseModels = enterprise?.models !== undefined && enterprise.setModel !== undefined
+  const operations = createModelsOperations(ctx, enterpriseModels)
   const injected = (): ModelsSectionInjected => ({
     controller,
     enterpriseModels,

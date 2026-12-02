@@ -82,7 +82,7 @@ The shared image slot props keep display choices separate from durable reference
 
 The composer uses a minimum 16px draft font on coarse-pointer devices to avoid focus-triggered browser zoom; larger font preferences still apply.
 
-The composer places the model selector in the flexible span between left tools and trailing actions. Its model name remains visible and ellipsizes when the span is narrow; the row wraps controls when they cannot share a line. The selector group aligns to the span's trailing edge, with the model icon immediately before its name and the menu chevron after it.
+The composer places the model selector in the flexible span between left tools and trailing actions. Its model name remains visible and ellipsizes when the span is narrow; the row wraps controls when they cannot share a line. The selector group aligns to the span's trailing edge, with the model icon immediately before the selection text and the menu chevron after it.
 
 The context meter follows the [statistics-control radius](../../../docs/ui-radius.md#radius-scale).
 

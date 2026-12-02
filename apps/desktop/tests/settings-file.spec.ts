@@ -52,7 +52,7 @@ it('keeps an invalid channel independent from the popup preference and repairs o
     allowTestAuthPopupWindow: { kind: 'valid', value: true },
   } })
   expect((await readDesktopSettings(root)).updates.allowTestAuthPopupWindow).toBe(true)
-  expect(await new DesktopUpdateSettings(root, 'stable').load()).toMatchObject({ kind: 'error' })
+  expect(await new DesktopUpdateSettings(root).load()).toMatchObject({ kind: 'error' })
   await file.saveUpdates({ channel: 'nightly' })
   expect(JSON.parse(await readFile(file.path, 'utf8'))).toEqual({ other: [1], updates: {
     channel: 'nightly', allowTestAuthPopupWindow: true, future: { x: 2 },
@@ -63,7 +63,7 @@ it('keeps a valid channel usable when the popup preference is invalid', async ()
   const { root, file } = await fixture('{"updates":{"channel":"nightly","allowTestAuthPopupWindow":"bad"}}')
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   expect((await readDesktopSettings(root)).updates.allowTestAuthPopupWindow).toBe(false)
-  expect(await new DesktopUpdateSettings(root, 'stable').load()).toEqual({ kind: 'ready', channel: 'nightly' })
+  expect(await new DesktopUpdateSettings(root).load()).toEqual({ kind: 'ready', channel: 'nightly' })
   await file.saveUpdates({ channel: 'stable' })
   expect(JSON.parse(await readFile(file.path, 'utf8'))).toEqual({ updates: { channel: 'stable', allowTestAuthPopupWindow: 'bad' } })
   await file.saveUpdates({ allowTestAuthPopupWindow: true })
@@ -186,7 +186,7 @@ it('rereads fields after acquiring the writer lock instead of saving a stale sna
 
 it('accepts the new channel and persists a warning after a real write with failed lock removal', async () => {
   const { root, file } = await fixture('{"updates":{"channel":"nightly"},"keep":true}')
-  const settings = new DesktopUpdateSettings(root, 'nightly')
+  const settings = new DesktopUpdateSettings(root)
   const original = fs.rm
   vi.spyOn(fs, 'rm').mockImplementation(async (path, options) => {
     if (path === `${file.path}.lock`) throw new Error('injected lock removal failure')
@@ -203,7 +203,7 @@ it('accepts the new channel and persists a warning after a real write with faile
 
 it.each([false, true])('leaves an uncertain write for explicit recovery, committed=%s', async (committed) => {
   const { root, file } = await fixture('{"updates":{"channel":"nightly"},"keep":true}')
-  const settings = new DesktopUpdateSettings(root, 'nightly')
+  const settings = new DesktopUpdateSettings(root)
   const original = atomic.writeFileAtomic
   const write = vi.spyOn(atomic, 'writeFileAtomic').mockImplementationOnce(async (...args) => {
     if (committed) await original(...args)

@@ -1,10 +1,11 @@
-/** Custom HTTP MCP connections resolving optional HTTP authentication headers from the local credential store. */
+/** Custom HTTP MCP connections using saved Authorization and the current account’s default Key. */
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { z as json } from 'zod'
 import { apply as applyMcp, Config as McpConfig, inject as mcpInject, name as mcpName } from '@deepseek-ai/dsh-mcp-client'
-import { connectorCredentialRef, JINGWORK_KNOWLEDGE } from './connector-catalog.ts'
+import { enterpriseRequest } from './enterprise-resources.ts'
+import { connectorCredentialRef, RETIRED_ENTERPRISE_CONNECTOR } from './connector-catalog.ts'
 
 /** Saved HTTP endpoint and stable credential namespace. */
 export interface Config {
@@ -23,40 +24,37 @@ export const name = 'workbench-custom-connector'
 /** Credentials stay on the Host throughout activation. */
 export const inject = ['credentials', 'tools']
 
-/** Resolve the saved optional authentication headers without returning it to the Client.
+/** Read saved Authorization without resolving or persisting a user default Key.
  * @param ctx Host credential context.
  * @param slug Connector namespace.
- * @param url Credential destination; the managed enterprise connector accepts only its fixed endpoint.
- * @returns Authentication headers, empty for an unauthenticated server.
- * @throws When a stored credential cannot be parsed.
+ * @returns Saved Authorization headers, empty when none are stored.
+ * @throws When a stored credential cannot be parsed or the namespace is retired.
  */
-export async function customConnectorHeaders(ctx: Context, slug: string, url: string): Promise<Record<string, string>> {
-  if (slug === JINGWORK_KNOWLEDGE.slug) {
-    if (url !== JINGWORK_KNOWLEDGE.url) throw new Error('Enterprise connector requires its configured endpoint')
-    const address = process.env.DSH_KNOWLEDGE_URL
-    const token = process.env.DSH_KNOWLEDGE_TOKEN
-    if (!address || !token) throw new Error('Enterprise sign-in is required for this connector')
-    const endpoint = new URL(address)
-    if (endpoint.protocol !== 'http:' || endpoint.hostname !== '127.0.0.1' || endpoint.username || endpoint.password) {
-      throw new Error('Enterprise credential relay must use loopback HTTP')
-    }
-    const response = await fetch(new URL('/connector-headers', endpoint), {
-      headers: { Authorization: `Bearer ${token}` }, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(json.coerce.number().int().min(1).max(2147483647).parse(process.env.DSH_KNOWLEDGE_TIMEOUT_MS)),
-    })
-    if (!response.ok) throw new Error('Enterprise credentials are unavailable; check sign-in and retry')
-    return json.object({ Authorization: json.string().min(1), 'X-Linker-Api-Key': json.string().regex(/^aimkey_[0-9a-f]{64}$/) }).parse(await response.json())
+export async function savedConnectorAuthorization(ctx: Context, slug: string): Promise<Record<string, string>> {
+  if (slug === RETIRED_ENTERPRISE_CONNECTOR) {
+    throw new Error('Reconnect the desktop account to use backend-managed enterprise MCP tools')
   }
-  const hit = await ctx.credentials.resolve(credentialRef(connectorCredentialRef(slug)))
+  const hit = slug ? await ctx.credentials.resolve(credentialRef(connectorCredentialRef(slug))) : undefined
   if (!hit) return {}
-  const value = json.object({
-    api_key: json.string().optional(),
-    authorization: json.string().optional(),
-    linker_api_key: json.string().optional(),
-  }).parse(JSON.parse(hit.value))
-  const headers = value.authorization === undefined ? bearerHeaders(value.api_key ?? '') : {}
-  if (value.authorization?.trim()) Object.assign(headers, bearerHeaders(value.authorization))
-  if (value.linker_api_key?.trim()) headers['X-Linker-Api-Key'] = value.linker_api_key.trim()
-  return headers
+  const value = json.object({ api_key: json.string().optional(), authorization: json.string().optional() }).parse(JSON.parse(hit.value))
+  return bearerHeaders(value.authorization ?? value.api_key ?? '')
+}
+
+/** Resolve authentication on the Host; the current default Key replaces legacy stored Linker keys.
+ * @param ctx Host credential context.
+ * @param slug Connector namespace, empty for an unsaved connector.
+ * @param _url MCP destination retained for existing callers.
+ * @param signal Request cancellation; omitted uses the desktop relay timeout.
+ * @returns Saved Authorization and transient X-Linker-Api-Key headers.
+ * @throws When stored credentials or the current account default Key cannot be read.
+ */
+export async function customConnectorHeaders(
+  ctx: Context, slug: string, _url: string, signal?: AbortSignal,
+): Promise<Record<string, string>> {
+  const headers = await savedConnectorAuthorization(ctx, slug)
+  const value = await enterpriseRequest('/connector-default-key', { method: 'POST', ...(signal ? { signal } : {}) }, 65536)
+  const { key } = json.object({ key: json.string().regex(/^aimkey_[0-9a-f]{64}$/) }).parse(value)
+  return { ...headers, 'X-Linker-Api-Key': key }
 }
 
 /** Convert a user-entered key to the Authorization header.

@@ -14,7 +14,7 @@ class RemoteStub extends Service {
     super(ctx, 'remote')
   }
   readonly $mount = vi.fn(async () => () => Promise.resolve())
-  readonly $on = vi.fn(() => () => {})
+  readonly $on = vi.fn((_event: string, _listener: (...args: unknown[]) => unknown) => vi.fn())
 }
 
 describe('workbench reusable pages', () => {
@@ -31,10 +31,11 @@ describe('workbench reusable pages', () => {
         get: () => form.scope,
         developerTools: { enabled: createSnapshotStore(true) },
       } as never)
-      new RemoteStub(ctx)
+      const remote = new RemoteStub(ctx)
       ctx.provide('remote.workbenchConnectors', { test: vi.fn().mockResolvedValue({ ok: true, value: 'connected' }) } as never)
       ctx.provide('remote.credentials', { set: vi.fn().mockResolvedValue({ ok: true, value: undefined }) } as never)
-      ctx.provide('remote.agentPresets', { list: vi.fn().mockResolvedValue({ ok: true, value: { presets: [] } }) } as never)
+      const listPresets = vi.fn().mockResolvedValue({ ok: true, value: { presets: [] } })
+      ctx.provide('remote.agentPresets', { list: listPresets } as never)
       ctx.provide('sessions', { scope: vi.fn() } as never)
       ctx.provide('conversation', { input: { for: vi.fn() } } as never)
       ctx.provide('remote.session', { modelCatalog: vi.fn().mockResolvedValue({ ok: true, value: { groups: [], failures: [] } }) } as never)
@@ -51,6 +52,11 @@ describe('workbench reusable pages', () => {
       for (let mount = 0; mount < 2; mount++) {
         const fiber = ctx.plugin(plugin)
         await fiber.await()
+        const subscription = remote.$on.mock.calls.findLast(([event]) => event === 'agent-preset/roster-changed')
+        if (subscription === undefined) throw new Error('Missing readiness subscription')
+        const before = listPresets.mock.calls.length
+        subscription[1]()
+        await vi.waitFor(() => { expect(listPresets.mock.calls.length).toBeGreaterThan(before) })
         expect(ctx.slots.snapshot('sidebar.panellist')).toMatchObject([{
           type: 'slot',
           occupants: [

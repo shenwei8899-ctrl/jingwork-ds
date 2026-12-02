@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.2/jingwork-storage-namespaces/guide.md
+/:
+  en: f1581b7ea8433ea5
+  zh: 698887c7d16c140b
+/jingwork-storage-namespaces:
+  en: 139119774162933f
+  zh: f85cd54d65254a61
+/jingwork-storage-namespaces/change:
+  en: fa03a51674411ef5
+  zh: 793e7fd2cf54ace7
+/jingwork-storage-namespaces/migration:
+  en: 50f90a90f5c2d240
+  zh: 0f4e8172c1ed00f9

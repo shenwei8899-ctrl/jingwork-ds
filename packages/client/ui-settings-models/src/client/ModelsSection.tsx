@@ -31,6 +31,7 @@ import type {} from './slot-contract.ts'
 import { CustomProviderCard } from './CustomProviderCard.tsx'
 import { deriveKeyRef, protocolChoices, providerUsable, reasoningLevelChoices } from './store.ts'
 import type { ModelsSettingsStore, ProviderRow } from './store.ts'
+import { ENTERPRISE_PROVIDER } from './operations.ts'
 import type { ModelsOperations } from './operations.ts'
 import type { SettingsSchemaOperations } from './schema-operations.ts'
 import { ProviderEditor, type ProviderEditorProps } from './ProviderEditor.tsx'
@@ -117,7 +118,7 @@ interface CatalogDraft {
 /** Values that vary around the shared provider-editor rendering. */
 interface ProviderEditorRenderProps extends Pick<
   ProviderEditorProps,
-  'namespace' | 'schema' | 'operations' | 't' | 'readOnly' | 'onClose'
+  'namespace' | 'schema' | 'operations' | 't' | 'readOnly' | 'managed' | 'onClose'
 > {
   target: EditorTarget
   row: ProviderRow
@@ -434,6 +435,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
       <ul className={styles['rows']}>
         {configured.map((row) => {
           const target = targetOf(row)
+          const managed = injected.enterpriseModels === true && row.entry.provider === ENTERPRISE_PROVIDER.provider
           const namespace = state.namespaces.get(target.settingsNs)
           /* v8 ignore next -- the join marks a row configured only when its namespace resolved */
           if (namespace === undefined) return null
@@ -474,11 +476,8 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
               <div className={styles['rowHead']}>
                 <span className={styles['rowIdentity']}>
                   <span className={styles['rowName']}>{row.entry.displayName}</span>
-                  {/* Only the adapter can tell a hand-declared route from a
-                      shipped one it also has a stored profile for, so the tag
-                      follows its answer and stays off when it gives none. */}
-                  {row.entry.declared === true
-                    ? <span className={styles['rowTag']}>{t('customTag')}</span>
+                  {managed || row.entry.declared === true
+                    ? <span className={styles['rowTag']}>{t(managed ? 'managedTag' : 'customTag')}</span>
                     : null}
                   {/* The store keeps the account row only while the account lists models. */}
                   {row.entry.provider === 'deepseek-account'
@@ -517,7 +516,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                       <button
                         type="button"
                         className={styles['secondaryButton']}
-                        aria-label={providerCopy(t('editProvider'), target)}
+                        aria-label={providerCopy(t(managed ? 'viewProvider' : 'editProvider'), target)}
                         disabled={!open && state.status !== 'ready'}
                         onClick={() => {
                           if (!open && controller.store.getSnapshot().status !== 'ready') return
@@ -529,10 +528,10 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                           setEditing(open ? undefined : target)
                         }}
                       >
-                        {t('edit')}
+                        {t(managed ? 'view' : 'edit')}
                       </button>
                     )}
-                  {row.removable
+                  {row.removable && !managed
                     ? (
                       <button
                         type="button"
@@ -566,7 +565,8 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                   schema,
                   operations,
                   t,
-                  readOnly: !state.writable,
+                  readOnly: managed || !state.writable,
+                  managed,
                   onClose: (changed) => { closeEditor(changed, target) },
                 })
                 : null}

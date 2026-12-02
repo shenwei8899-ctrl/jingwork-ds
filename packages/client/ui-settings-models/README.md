@@ -31,7 +31,9 @@ The section title and introduction form one group above the provider list. Expan
 
 Saving credentials or a custom provider preserves the selected model. The user can select an available model from the composer.
 
-小竞同学 desktop adds a server-model card through `settings.models.footer`. Refresh reads the current enterprise account’s authorized catalog. Selecting a model saves the default for new conversations. Existing conversations use the composer model selector. The native loopback relay calls the enterprise gateway with the device credential, while upstream provider keys stay on the server.
+小竞同学 desktop adds a server-model card through `settings.models.footer`. Refresh reads the current enterprise account’s authorized catalog. Failed operations advise connecting to the Jingwang JW-Group intranet and checking sign-in before retrying. Selecting a model saves the default for new conversations. Existing conversations use the composer model selector. The native loopback relay calls the enterprise gateway with the device credential, while upstream provider keys stay on the server.
+
+The native enterprise provider is labeled Managed and exposes View instead of Edit or Delete. Its fields and model list are read-only, with Close as the only form action. Models-page operations refuse writes to that provider, replacement of its parent settings, and changes to its native credential; administrator synchronization continues through the native bridge.
 
 DeepSeek Account appears first and DeepSeek API second in the provider list; third-party providers retain their directory order.
 

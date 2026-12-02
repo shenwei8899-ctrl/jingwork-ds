@@ -34,10 +34,13 @@ import css from './page.module.css'
 import { expertAvatars } from './expert-avatars.ts'
 import type { createAssistantNoticeStore } from './assistant-notice.tsx'
 import { Connectors } from './Connectors.tsx'
+import { EnterpriseSkillLibraries } from './EnterpriseSkillLibraries.tsx'
 import { SkillLibraries } from './SkillLibraries.tsx'
 
 /** Commands and observable data injected by the plugin registration. */
 export interface WorkbenchFace {
+  /** Inspect backend-managed MCP tools by their published server identifier. */
+  listEnterpriseTools?: (slug: string, signal?: AbortSignal) => Promise<{ status: 'connected' | 'failed'; tools: { name: string; description: string }[] }>
   /** Submit a local immutable version for enterprise review when native login is configured. */
   submitSkill?: (skill: WorkbenchSkill) => Promise<WorkbenchKey>
   /** Read a currently approved complete version for an editor draft; rejects if unavailable. */
@@ -123,6 +126,7 @@ export function WorkbenchPage(props: PageProps) {
   const catalog = props.useCatalog(s => s)
   const sessions = catalog.librarySessions
   const data = form.value
+  const installServerSkill = props.installServerSkill
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState<EntityKind>(props.initialTab ?? 'experts')
   const [templates, setTemplates] = useState(props.initialTemplates ?? true)
@@ -589,7 +593,10 @@ export function WorkbenchPage(props: PageProps) {
           <p className={css.libraryFootnote}>{t('libraryFootnote')}</p>
         </section>
       ) : page === 'capabilities' && !templates && tab === 'connectors' ? (
-        <Connectors t={t} data={data?.connectors ?? []} query={query} writable={form.writable && data !== undefined}
+        <Connectors t={t} data={data?.connectors ?? []} enterprise={catalog.serverConnectors}
+          enterpriseError={catalog.serverConnectorsError} refreshEnterprise={props.load}
+          listEnterpriseTools={props.listEnterpriseTools}
+          query={query} writable={form.writable && data !== undefined}
           revision={form.revision} listTools={props.listConnectorTools}
           testConnection={props.testConnector} save={props.save}
           notify={props.actions.show} saveCredentials={props.saveConnectorCredentials}
@@ -630,45 +637,15 @@ export function WorkbenchPage(props: PageProps) {
         </div>
       ) : (
         <>
-          {showingSkills && <SkillLibraries t={t} query={query} installed={data?.skills ?? []}
-            disabled={busy || !form.writable} install={async (skill) => {
-              const failure = await props.save('skills', skill, undefined, form.revision)
-              if (failure === null) props.actions.show('serverSkillInstalled', true)
-              return failure
-            }} />}
           {showingSkills && catalog.serverSkills !== undefined && (
-            <section className={css.skillCatalog} aria-label={t('serverSkills')}>
-              <div className={css.skillSectionHeader}><h2>{t('serverSkills')}</h2></div>
-              {catalog.serverSkillsError && <p role="alert" className={css.error}>{t('serverSkillsError')}</p>}
-              <div className={css.skillGrid}>
-                {catalog.serverSkills.filter(matches).map(skill => (
-                  <article className={`${cardStyles.surface} ${cardStyles.catalogSurface} ${css.card} ${css.skillCard}`} key={skill.id}>
-                    <div className={css.skillCardHeader}>
-                      <span className={css.skillIcon} aria-hidden="true"><IconAppsAddOutlineRegular size={26} /></span>
-                      <div className={css.skillIdentity}>
-                        <h2 className={css.skillTitle}>{skill.name}</h2>
-                        <span className={css.skillBadge}>/{skill.slug}</span>
-                      </div>
-                    </div>
-                    <p className={css.skillDescription}>{skill.description}</p>
-                    <div className={css.skillFooter}>
-                      <Button variant="outline" disabled={busy || !form.writable || data?.skills.some(row => row.slug === skill.slug)}
-                        onClick={() => {
-                          void perform(async () => {
-                            const failure = await props.installServerSkill?.(skill.id, form.revision) ?? null
-                            props.actions.show(failure ?? 'serverSkillInstalled', failure === null)
-                            return failure
-                          })
-                        }}>
-                        {t(data?.skills.some(row => row.slug === skill.slug) ? 'serverSkillLocalExists' : 'serverSkillInstall')}
-                      </Button>
-                    </div>
-                  </article>
-                ))}
-                {!catalog.serverSkillsError && !catalog.serverSkills.filter(matches).length && <p className={css.empty}>{t('serverSkillsEmpty')}</p>}
-              </div>
-            </section>
+            <EnterpriseSkillLibraries t={t} skills={catalog.serverSkills} query={query}
+              loading={catalog.serverSkillsLoading ?? false} failed={catalog.serverSkillsError ?? false}
+              refresh={props.refreshServerSkills} installed={data?.skills ?? []} disabled={!form.writable || busy}
+              {...(installServerSkill === undefined ? {} : {
+                install: (id: ServerSkillId) => installServerSkill(id, form.revision),
+              })} />
           )}
+          {showingSkills && <SkillLibraries t={t} query={query} />}
           <section aria-label={showingSkills ? t('mySkills') : undefined}>
             {showingSkills && (
               <div className={css.skillSectionHeader}>

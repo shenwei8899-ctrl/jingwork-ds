@@ -853,10 +853,12 @@ export function AssistantsPage(props: Props) {
                             const selected = draft.skills.includes(skill.slug)
                               && editor.sharedSkillVersions.some(item => item.id === skill.id)
                             return <label className={css.option} key={skill.id}>
-                              <input type="checkbox" checked={selected} disabled={!canWrite || localExists}
+                              <input type="checkbox" checked={selected} disabled={!canWrite || localExists || skill.available === false}
                                 onChange={(event) => { void selectSharedSkill(skill, event.target.checked) }} />
                               <span><strong>{skill.name}</strong><small>{skill.description}</small>
                                 {localExists && <small>{t('serverSkillLocalExists')}</small>}
+                                {skill.available === false && <small>{t(skill.unavailableReason === 'backend-runtime'
+                                  ? 'enterpriseSkillBackendOnly' : 'enterpriseSkillIncompatible')}</small>}
                                 {sharedPending === skill.id && <small role="status">{t('sharedSkillLoading')}</small>}
                               </span>
                             </label>

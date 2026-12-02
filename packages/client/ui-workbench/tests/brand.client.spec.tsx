@@ -6,7 +6,7 @@ import { zh } from '../src/client/locales.ts'
 
 afterEach(cleanup)
 
-it('shows the 小竞同学 whale mark and one-line companion wordmark', () => {
+it('shows the 小竞同学 mascot mark and one-line companion wordmark', () => {
   const mark = render(<JingworkBrandMark size={24} />)
   expect(mark.container.querySelector('img')?.getAttribute('src')).toContain('jingwork-agent.png')
   expect(mark.container.querySelector('img')?.getAttribute('width')).toBe('24')

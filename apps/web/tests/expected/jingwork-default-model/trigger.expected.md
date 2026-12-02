@@ -1,0 +1,1 @@
+- button "选择模型，当前 Qwen3.6(JING)，推理等级 Max": Qwen3.6(JING) (max)

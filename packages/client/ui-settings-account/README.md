@@ -13,7 +13,7 @@ Server-expired account credentials clear the displayed account details and emit 
 
 When native Jingwork login is configured, the plugin mounts the 小竞同学 sidebar account menu, reads its validated public identity through the desktop bridge, and offers enterprise SSO sign-out. Successful platform revocation restarts Desktop. Failure retains the identity and displays retry feedback. **Model settings** opens the Models section directly. 小竞同学 packages also offer **Getting started** to reopen their setup guide. It refreshes the identity when login enters the preloaded workspace and displays an unavailable state if the identity read fails. This deployment skips the generic DeepSeek account settings, authorization, and Desktop credit, purpose, and process onboarding flow. Its shared account service reports no DeepSeek account, so account notifications remain inactive.
 
-Native Jingwork deployments expose **Enterprise account** in Settings. The user default Key loads through the authenticated native bridge, stays masked until revealed, and can be copied explicitly. Read failures offer Retry; clipboard failures remain visible in the section. The Key is held only in page memory and is the knowledge connector’s `X-Linker-Api-Key`.
+Native Jingwork account menus offer **User keys**, which opens `{base_url}/iam/console/#/user/keys` in the system browser at the deployment root. Opening failures show retry feedback. The default user Key is reserved for subsystem API reads and automatic defaults. The client has no default-Key display, copy, or revocation action, and its renderer bridge exposes no default-Key reader.
 
 ## Summary
 

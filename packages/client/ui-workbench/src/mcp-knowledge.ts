@@ -93,7 +93,7 @@ export async function withKnowledgeClient<T>(
   const endpoint = new URL(url)
   if (!['http:', 'https:'].includes(endpoint.protocol)) throw new Error('Knowledge MCP requires HTTP')
   const combined = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
-  const headers = await customConnectorHeaders(ctx, slug, url)
+  const headers = await customConnectorHeaders(ctx, slug, url, combined)
   const client = new Client({ name: 'jingwork-knowledge', version: '1.0.0' })
   const transport = new StreamableHTTPClientTransport(endpoint, {
     requestInit: { headers },

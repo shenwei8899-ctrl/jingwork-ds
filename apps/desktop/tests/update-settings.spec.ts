@@ -10,10 +10,10 @@ async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'desktop-channel-'))
   onTestFinished(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'desktop'))
-  return new DesktopUpdateSettings(root, 'stable')
+  return new DesktopUpdateSettings(root)
 }
 
-it('uses the packaged channel for missing settings without recreating the document', async () => {
+it('defaults to Stable for missing settings without recreating the document', async () => {
   const settings = await fixture()
   expect(await settings.load()).toEqual({ kind: 'ready', channel: 'stable' })
   await expect(readFile(settings.path)).rejects.toMatchObject({ code: 'ENOENT' })
@@ -55,7 +55,7 @@ it('updates the document initialized by shell settings without losing the popup 
   const root = await mkdtemp(join(tmpdir(), 'desktop-shared-settings-'))
   onTestFinished(() => rm(root, { recursive: true, force: true }))
   expect((await readDesktopSettings(root)).updates.allowTestAuthPopupWindow).toBe(false)
-  const settings = new DesktopUpdateSettings(root, 'stable')
+  const settings = new DesktopUpdateSettings(root)
   await settings.save('nightly')
   expect(JSON.parse(await readFile(settings.path, 'utf8'))).toEqual({
     updates: { allowTestAuthPopupWindow: false, channel: 'nightly' },

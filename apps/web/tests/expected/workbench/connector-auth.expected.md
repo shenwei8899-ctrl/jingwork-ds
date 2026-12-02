@@ -1,0 +1,16 @@
+- dialog "Configure connector":
+  - heading "Configure connector" [level=2]
+  - button "Close"
+  - paragraph: The service URL is prefilled and editable. Enter only the Authorization key. The Bearer prefix is added automatically. Authorization is required.
+  - text: Connector name
+  - textbox "Connector name"
+  - text: Connector service URL
+  - textbox "Connector service URL":
+    - /placeholder: https://example.com/mcp
+  - text: Authorization (required)
+  - textbox "Authorization (required)"
+  - text: X-Linker-Api-Key (user default key)
+  - textbox "X-Linker-Api-Key (user default key)": ••••••••
+  - button "Cancel"
+  - button "Test connection"
+  - button "Save"

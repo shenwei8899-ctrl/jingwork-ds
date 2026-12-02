@@ -14,9 +14,11 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
   try {
     const browser = await chromium.launch()
     try {
-      const settings = new DesktopUpdateSettings(join(scaffold.harnessHome, 'shell'), 'nightly')
-      await settings.save('nightly')
-      let state: DesktopChannelState = { channel: 'nightly', packagedChannel: 'nightly', changing: false }
+      const settings = new DesktopUpdateSettings(join(scaffold.harnessHome, 'shell'))
+      const initial = await settings.load()
+      expect(initial).toEqual({ kind: 'ready', channel: 'stable' })
+      if (initial.kind !== 'ready') throw initial.error
+      let state: DesktopChannelState = { channel: initial.channel, packagedChannel: 'nightly', changing: false }
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' })
       const tripwire = watchConsole(page)
       let detailOpens = 0
@@ -44,7 +46,16 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
       await openSettings(page, 'en')
       const row = page.getByRole('group', { name: 'Update channel', exact: true })
+      await row.getByText('Stable', { exact: true }).waitFor()
+      const evidence = process.env.DSH_UI_EVIDENCE_DIR
+      if (evidence) {
+        await row.scrollIntoViewIfNeeded()
+        await page.screenshot({ path: join(evidence, 'desktop-stable-default.png') })
+      }
+      await row.getByRole('button', { name: 'Update channel', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Development', exact: true }).click()
       await row.getByText('Development', { exact: true }).waitFor()
+      expect(await settings.load()).toEqual({ kind: 'ready', channel: 'nightly' })
       await row.getByRole('button', { name: 'Update channel', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Stable', exact: true }).click()
       await row.getByText('Stable', { exact: true }).waitFor()

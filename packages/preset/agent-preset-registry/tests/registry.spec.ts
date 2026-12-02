@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import AgentRegistry, { assembleContextFor } from '@deepseek-ai/dsh-agent'
 import { entryListProblem } from '../src/index.ts'
@@ -14,6 +14,25 @@ afterEach(async () => { for (const ctx of contexts.splice(0)) await ctx.fiber.di
 async function setup() { const ctx = await harness(); contexts.push(ctx); return ctx }
 
 describe('declarative preset revisions', () => {
+  it('announces readiness after activation settles and withdrawal after removal', async () => {
+    const ctx = await setup()
+    const activated = Promise.withResolvers<undefined>()
+    const release = Promise.withResolvers<undefined>()
+    const changed = vi.fn()
+    ctx.on('agent-preset/roster-changed', changed)
+    ctx.loader.builtins.delayed = { async apply() { activated.resolve(undefined); await release.promise } }
+    const registration = ctx.agentPresets.register({ id: 'created', plugins: [{ name: 'cordis:delayed' }] })
+    await activated.promise
+    expect(changed).not.toHaveBeenCalled()
+    release.resolve(undefined)
+    const dispose = await registration
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(await ctx.agentPresets.resolve('created')).toEqual({ id: 'created' })
+    await dispose()
+    expect(changed).toHaveBeenCalledTimes(2)
+    expect(await ctx.agentPresets.list()).toEqual([])
+  })
+
   it('eagerly scopes tool and prompt registrations and shares one revision across Agents', async () => {
     const ctx = await setup()
     await declare(ctx, contribution('standard'))

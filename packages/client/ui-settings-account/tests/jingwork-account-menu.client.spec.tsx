@@ -16,7 +16,7 @@ function mount(copy: Record<AccountKey, string> = en, overrides: Partial<MenuPro
     wide: true, settingsOpen: false, guideAvailable: true,
     openSettings: vi.fn(), openSection: vi.fn(), openOnboarding: vi.fn(),
     useIdentity: selector => selector('jingwork-user'),
-    signOut: vi.fn(async () => {}),
+    signOut: vi.fn(async () => {}), openUserKeys: vi.fn(async () => {}),
     t: key => copy[key as AccountKey],
     ...overrides,
   }
@@ -29,7 +29,7 @@ it.each([en, zh])('shows permanent settings, models, guide and sign-out entries'
   fireEvent.click(screen.getByRole('button', { name: copy.menu }))
   const menu = screen.getByRole('menu')
   expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual([
-    `${copy.settings}⌘,`, copy.modelSettings, copy.usageGuide, copy.enterpriseSignOut,
+    `${copy.settings}⌘,`, copy.modelSettings, copy.enterpriseUserKeys, copy.usageGuide, copy.enterpriseSignOut,
   ])
   const settings = within(menu).getByRole('menuitem', { name: copy.settings })
   expect(settings.getAttribute('aria-keyshortcuts')).toBe('Meta+,')
@@ -37,20 +37,22 @@ it.each([en, zh])('shows permanent settings, models, guide and sign-out entries'
 })
 
 for (const copy of [en, zh]) {
-  for (const destination of ['settings', 'models', 'guide'] as const) {
+  for (const destination of ['settings', 'models', 'guide', 'keys'] as const) {
     it(`opens ${destination} from the ${copy === en ? 'English' : 'Chinese'} menu after restoring trigger focus`, () => {
       const focused = () => { expect(document.activeElement).toBe(screen.getByRole('button', { name: copy.menu })) }
       const openSettings = vi.fn(focused)
       const openSection = vi.fn((_id: string) => { focused() })
       const openOnboarding = vi.fn((_id: string) => { focused() })
-      const { props } = mount(copy, { openSettings, openSection, openOnboarding })
+      const openUserKeys = vi.fn(async () => { focused() })
+      const { props } = mount(copy, { openSettings, openSection, openOnboarding, openUserKeys })
       fireEvent.click(screen.getByRole('button', { name: copy.menu }))
-      const label = destination === 'settings' ? copy.settings : destination === 'models' ? copy.modelSettings : copy.usageGuide
+      const label = destination === 'settings' ? copy.settings : destination === 'models' ? copy.modelSettings : destination === 'keys' ? copy.enterpriseUserKeys : copy.usageGuide
       fireEvent.click(screen.getByRole('menuitem', { name: label }))
       expect(screen.queryByRole('menu')).toBeNull()
       expect(openSettings).toHaveBeenCalledTimes(destination === 'settings' ? 1 : 0)
       expect(openSection).toHaveBeenCalledTimes(destination === 'models' ? 1 : 0)
       expect(openOnboarding).toHaveBeenCalledTimes(destination === 'guide' ? 1 : 0)
+      expect(openUserKeys).toHaveBeenCalledTimes(destination === 'keys' ? 1 : 0)
       if (destination === 'models') expect(openSection).toHaveBeenCalledWith('models')
       if (destination === 'guide') expect(openOnboarding).toHaveBeenCalledWith('jingwork-setup')
       expect(props.signOut).not.toHaveBeenCalled()
@@ -101,4 +103,16 @@ it('reports a failed native sign-out through the existing account feedback', asy
   await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: zh.enterpriseSignOut })) })
   expect(screen.getByText(zh.enterpriseSignOutFailed)).toBeTruthy()
   expect(screen.queryByRole('menu')).toBeNull()
+})
+
+it('reports a failed browser open and lets the user retry without signing out', async () => {
+  const openUserKeys = vi.fn().mockRejectedValueOnce(new Error('browser unavailable')).mockResolvedValue(undefined)
+  const { props } = mount(zh, { openUserKeys })
+  fireEvent.click(screen.getByRole('button', { name: zh.menu }))
+  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: zh.enterpriseUserKeys })) })
+  expect(screen.getByText(zh.enterpriseUserKeysFailed)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: zh.menu }))
+  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: zh.enterpriseUserKeys })) })
+  expect(openUserKeys).toHaveBeenCalledTimes(2)
+  expect(props.signOut).not.toHaveBeenCalled()
 })

@@ -4,7 +4,7 @@
  * the Model / Effort row pair (label + current value + a right chevron),
  * each drilling into its own list — the provider-grouped model list over
  * the shared directory, and the effort levels. The trigger (313:14108's
- * ToggleButton) shows both: model name + effort in the caption tone.
+ * ToggleButton) shows the model name followed by the effort ID in parentheses.
  * Model catalogs above four entries show search, which retains focus while
  * ↑/↓ cycle the highlighted result; Enter and Tab accept it. Smaller model
  * catalogs, root panes, and effort panes move focus between rows. Escape and Shift+Tab leave a drilled pane first and otherwise close
@@ -34,7 +34,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import type { ModelReasoningEffort, ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
 import {
   IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular,
   IconDataOutlineRegular, IconWarningOutlineRegular, Input, isMobileDevice, StateDot, Tag, Toast,
@@ -59,10 +59,10 @@ const ROOT_PANE: Pane = { kind: 'root' }
 const MODEL_PANE: DrilledPane = { kind: 'model' }
 const EFFORT_PANE: DrilledPane = { kind: 'effort' }
 
-/** One dynamic effort row; undefined means preserve the provider default. */
+/** One adapter-advertised effort row. */
 interface EffortChoice {
   key: string
-  effort: string | undefined
+  effort: string
   label: string
 }
 
@@ -148,20 +148,13 @@ export function ModelSelect(
     : reasoning === undefined
       ? state.retainedEffort
       : effectiveEffort === undefined
-        ? t('effort.providerDefault')
+        ? undefined
         : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
-  const effortChoices = useMemo<readonly EffortChoice[]>(() => reasoning === undefined
-    ? []
-    : [
-      ...reasoning.defaultEffort === undefined
-        ? [{ key: 'provider-default', effort: undefined, label: t('effort.providerDefault') }]
-        : [],
-      ...reasoning.efforts.map((effort: ModelReasoningEffort) => ({
-        key: `effort:${effort.id}`,
-        effort: effort.id,
-        label: effort.name,
-      })),
-    ], [reasoning, t])
+  const effortChoices = useMemo<readonly EffortChoice[]>(() => reasoning?.efforts.map(effort => ({
+    key: `effort:${effort.id}`,
+    effort: effort.id,
+    label: effort.name,
+  })) ?? [], [reasoning])
   const { pending } = state
   const busy = pending !== null
 
@@ -423,7 +416,7 @@ export function ModelSelect(
     submit(selection)
   }
 
-  const chooseEffort = (effort: string | undefined): void => {
+  const chooseEffort = (effort: string): void => {
     if (state.current === null) return
     if (effectiveEffort === effort) {
       closeAfterSelection()
@@ -432,7 +425,7 @@ export function ModelSelect(
     const selection: ModelSelection = {
       provider: state.current.provider,
       model: state.current.model,
-      ...effort === undefined ? {} : { reasoningEffort: effort },
+      reasoningEffort: effort,
     }
     submit(selection)
   }
@@ -442,7 +435,8 @@ export function ModelSelect(
     ? t('trigger.loading')
     : currentChoice?.model.name
       ?? t('trigger.fallback')
-  const triggerLabel = effortLabel === undefined ? modelLabel : `${modelLabel} · ${effortLabel}`
+  const triggerEffort = effortLabel === undefined ? undefined : effectiveEffort ?? effortLabel
+  const triggerLabel = triggerEffort === undefined ? modelLabel : `${modelLabel}(${triggerEffort})`
   const triggerAria = waiting
     ? t('trigger.loading')
     : currentChoice === undefined
@@ -520,9 +514,11 @@ export function ModelSelect(
       >
         <IconDataOutlineRegular className={css.triggerIcon} size={16} />
         <span className={css.triggerLabel}>
-          {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
+          <span className={css.triggerName}>
+            {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
+          </span>
+          {triggerEffort !== undefined && <span className={css.triggerEffort}>({triggerEffort})</span>}
         </span>
-        {effortLabel !== undefined && <span className={css.triggerEffort}>{effortLabel}</span>}
         {busy
           ? <StateDot state="ongoing" />
           : <IconChevronDownOutlineRegular className={clsx(css.chevron, open && css.chevronOpen)} />}
@@ -556,7 +552,7 @@ export function ModelSelect(
               {reasoning !== undefined && (
                 <button ref={itemRef()} type="button" role="menuitem" className={css.cell} onClick={() => { drill(EFFORT_PANE) }}>
                   <span className={css.cellLabel}>{t('menu.effort')}</span>
-                  <span className={css.cellValue}>{effortLabel}</span>
+                  <span className={css.cellValue}>{effortLabel ?? t('effort.select')}</span>
                   <IconChevronRightOutlineRegular className={css.cellChevron} />
                 </button>
               )}

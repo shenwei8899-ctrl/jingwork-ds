@@ -23,8 +23,6 @@ export interface JingworkSkillEntry {
   invocation: { modelInvocable: boolean; userInvocable: boolean }
 }
 
-declare const __DSH_JINGWORK_SKILLS__: readonly JingworkSkillEntry[]
-
 /** Create an application library whose resources are unpacked only when invoked.
  * @param catalog Validated application metadata.
  * @param assets Root of the packaged archives.
@@ -89,9 +87,12 @@ export function sharedJingworkSkills(relay: SharedSkillRelay, cacheRoot: string,
   return {
     name: 'jingwork-shared',
     list: async (options) => {
-      const rows = json.array(json.object({ id: json.string().min(1).max(80), slug: json.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-        description: json.string(), name: json.string(), frontmatter: json.string().max(16384).optional() })).parse(await request('/skills', options.signal))
-      return rows.map((row) => {
+      const rows = json.array(json.object({
+        id: json.string().min(1).max(256), slug: json.string().min(1).max(128), available: json.boolean().optional(),
+        description: json.string(), name: json.string(), frontmatter: json.string().max(16384).optional(),
+      })).parse(await request('/skills', options.signal))
+      return rows.filter(row => row.available !== false).map((row) => {
+        json.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/).parse(row.slug)
         const manifest = row.frontmatter === undefined ? undefined : parseSkillManifest(`---\n${row.frontmatter}\n---\nCatalog metadata`)
         if (manifest !== undefined && manifest.name !== row.slug) throw new HarnessError('Enterprise Skill metadata identity changed.', 'JINGWORK_SKILL_INVALID')
         return { name: row.slug, description: row.description,
@@ -100,7 +101,7 @@ export function sharedJingworkSkills(relay: SharedSkillRelay, cacheRoot: string,
       })
     },
     get: async (candidate, options) => {
-      const id = json.string().min(1).max(80).parse(candidate.locator)
+      const id = json.string().min(1).max(256).parse(candidate.locator)
       const value = await request(`/skills/download?id=${encodeURIComponent(id)}`, options.signal)
       const skill = z.resolve(value, workbenchSkillSchema, {})[0] as WorkbenchSkill
       const manifest = validateSkillPackage(skill)
@@ -122,14 +123,13 @@ export const name = 'jingwork-skills'
 /** Libraries use the workbench application scope and account home. */
 export const inject = ['skills', 'dshHomePath']
 
-/** Register both complete catalogs while keeping instruction bodies out of the persona.
+/** Register the current account’s published catalog without a bundled enterprise fallback.
  * @param ctx Application-scoped Skill registry and account home.
  */
 export function apply(ctx: Context): void {
   const home = ctx.dshHomePath
   if (home === undefined) throw new HarnessError('Enterprise Skills require an account home.', 'JINGWORK_SKILL_HOME_MISSING')
   const cache = home('cache', 'jingwork-skills')
-  ctx.skills.registerProvider(control => bundledJingworkSkills(__DSH_JINGWORK_SKILLS__, new URL('./assets/', import.meta.url), cache, control.signal))
   const environment = { url: process.env.DSH_KNOWLEDGE_URL, token: process.env.DSH_KNOWLEDGE_TOKEN,
     timeoutMs: process.env.DSH_KNOWLEDGE_TIMEOUT_MS }
   if (Object.values(environment).every(value => value === undefined)) return

@@ -21,7 +21,6 @@ import { AccountOnboarding } from './AccountOnboarding.tsx'
 import { AccountPlatformHost, type AccountPlatformHostInjected } from './AccountPlatformHost.tsx'
 import { AccountMenu } from './AccountMenu.tsx'
 import { JingworkAccountMenu, type JingworkAccountMenuInjected } from './JingworkAccountMenu.tsx'
-import { JingworkAccountSection, type JingworkAccountSectionInjected } from './JingworkAccountSection.tsx'
 import { AccountNotices } from './AccountNotices.tsx'
 import { createPlatformPages, type PlatformPages } from './platform-pages.ts'
 import { AccountSection, type AccountSnapshot, type AccountSectionInjected } from './AccountSection.tsx'
@@ -58,17 +57,10 @@ export function apply(ctx: Context): void {
       name: () => Promise<string | null>
       subscribe: (listener: () => void) => () => void
       signOut: () => Promise<void>
-      defaultKey?: () => Promise<string>
+      openUserKeys: () => Promise<void>
     }
   }).dshJingwork
   if (jingwork !== undefined) {
-    const loadKey = jingwork.defaultKey
-    if (loadKey !== undefined) {
-      ctx.slots.inject('settings.section', () => ctx.slots.register({
-        name: 'settings.section', id: 'account', order: -10, label: () => t('enterpriseAccount'),
-        locale: 'settings.account', inject: (): JingworkAccountSectionInjected => ({ loadKey }),
-      }, JingworkAccountSection))
-    }
     const accountState = { view: undefined, failed: false }
     ctx.provide('accountUi', {
       getSnapshot: () => accountState,
@@ -103,6 +95,7 @@ export function apply(ctx: Context): void {
         hooks: { identity: { getSnapshot: () => name,
           subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } } },
         signOut: () => jingwork.signOut(),
+        openUserKeys: () => jingwork.openUserKeys(),
       }),
     }, JingworkAccountMenu))
     return

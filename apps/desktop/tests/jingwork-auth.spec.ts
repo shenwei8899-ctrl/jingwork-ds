@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { startJingworkKnowledge } from '../src/jingwork-knowledge.ts'
-import { JingworkDesktopAuth, jingworkOrigin, readJingworkLoginConfig } from '../src/jingwork-auth.ts'
+import { JingworkDesktopAuth, JingworkFileSyncError, JingworkNetworkError, jingworkOrigin, readJingworkLoginConfig } from '../src/jingwork-auth.ts'
 
 const origin = 'http://127.0.0.1:45173'
 const issued = { device_code: 'private-device-code', user_code: 'ABCD-EFGH',
@@ -31,7 +31,7 @@ async function persist(context: Awaited<ReturnType<typeof fixture>>) {
   return join(directory, file)
 }
 
-it('reads the user default key transiently and supplies the managed MCP headers through the private relay', async () => {
+it('reads the user default key transiently through the private Host relay', async () => {
   const context = await fixture()
   const path = await persist(context)
   const before = await readFile(path)
@@ -43,12 +43,16 @@ it('reads the user default key transiently and supplies the managed MCP headers 
   expect(await readFile(path)).toEqual(before)
   const relay = await startJingworkKnowledge(context.auth, 1000)
   onTestFinished(() => relay.dispose())
-  const address = relay.environment.DSH_KNOWLEDGE_URL + '/connector-headers'
+  const address = relay.environment.DSH_KNOWLEDGE_URL + '/connector-default-key'
   expect((await fetch(address)).status).toBe(401)
+  const headers = { Authorization: `Bearer ${relay.environment.DSH_KNOWLEDGE_TOKEN}` }
+  expect((await fetch(address, { headers })).status).toBe(400)
   context.send.mockResolvedValueOnce(Response.json({ key, authorization: 'fixture-mcp' }))
-  const response = await fetch(address, { headers: { Authorization: `Bearer ${relay.environment.DSH_KNOWLEDGE_TOKEN}` } })
+  const response = await fetch(address, { method: 'POST', headers })
+  expect(response.status).toBe(200)
   expect(response.headers.get('cache-control')).toBe('no-store')
-  expect(await response.json()).toEqual({ Authorization: 'Bearer fixture-mcp', 'X-Linker-Api-Key': key })
+  expect(await response.json()).toEqual({ key })
+  expect(await readFile(path)).toEqual(before)
   context.send.mockResolvedValueOnce(Response.json({ key: 'yxkey_wrong', authorization: 'fixture' }))
   await expect(context.auth.defaultKey()).rejects.toThrow('Invalid enterprise default key response')
   context.send.mockResolvedValueOnce(new Response(null, { status: 403 }))
@@ -72,8 +76,22 @@ it('relays published Skill metadata and complete downloads through the signed-in
   const download = await fetch(relay.environment.DSH_KNOWLEDGE_URL + '/skills/download?id=published-version', { headers })
   expect(await download.json()).toEqual(skill)
   expect(download.headers.get('cache-control')).toBe('no-store')
-  expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/skills/distributed/published-version?include_packages=true')
+  expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/enterprise/skills/published-version')
   expect((await fetch(relay.environment.DSH_KNOWLEDGE_URL + '/skills')).status).toBe(401)
+})
+
+it('keeps incompatible backend entries visible without blocking usable skills', async () => {
+  const context = await fixture()
+  await persist(context)
+  const slug = 'a'.repeat(74)
+  context.send.mockResolvedValueOnce(Response.json({ data: [
+    { id: 'published', slug: 'report_writer', name: 'Legacy report', description: 'Text skill' },
+    { id: `shared:${slug}`, slug, name: 'Backend format', description: 'Long backend identifier', available: false, unavailableReason: 'desktop-format' },
+  ] }))
+  const rows = await context.auth.skills()
+  expect(rows).toHaveLength(2)
+  expect(rows[0]?.slug).toBe('report_writer')
+  expect(rows[1]).toMatchObject({ id: `shared:${slug}`, available: false, unavailableReason: 'desktop-format' })
 })
 
 it('submits and downloads skills with native credentials and checks current publication', async () => {
@@ -111,7 +129,7 @@ it('submits complete resources through the package endpoint and requires package
   expect(call?.[1]?.body).toBe(JSON.stringify(skill))
   context.send.mockResolvedValueOnce(Response.json({ data: skill }))
   expect(await context.auth.downloadSkill('package-version')).toEqual(skill)
-  expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/skills/distributed/package-version?include_packages=true')
+  expect(context.send.mock.calls.at(-1)?.[0]).toBe(origin + '/api/enterprise/skills/package-version')
   context.send.mockResolvedValueOnce(Response.json({ data: { status: 'pending' } }))
   await expect(context.auth.submitSkill(skill)).rejects.toThrow('preserve the complete skill package')
 })
@@ -222,6 +240,48 @@ it('selects a user-owned deployment before reading packaged defaults', async () 
   await writeFile(join(directory, 'desktop', 'jingwork.json'), JSON.stringify({ url: origin, requestTimeoutMs: 2000 }))
   expect(readJingworkLoginConfig(directory, join(directory, 'missing-packaged-login.json')))
     .toEqual({ url: origin, requestTimeoutMs: 2000 })
+})
+it('reads a deployment-specific file retry maximum', async () => {
+  const { directory } = await fixture()
+  await mkdir(join(directory, 'desktop'))
+  await writeFile(join(directory, 'desktop', 'jingwork.json'), JSON.stringify({
+    url: origin, conversationLogIntervalMs: 7000, conversationFileRetryMaxMs: 90000,
+  }))
+  expect(readJingworkLoginConfig(directory)).toEqual({
+    url: origin, requestTimeoutMs: 15000, conversationLogIntervalMs: 7000, conversationFileRetryMaxMs: 90000,
+  })
+})
+it.each([0, -1, 4999, 1.5, '120000', null, 2147483648])('rejects invalid file retry maximum %s', async (maximum) => {
+  const { directory } = await fixture()
+  await mkdir(join(directory, 'desktop'))
+  await writeFile(join(directory, 'desktop', 'jingwork.json'), JSON.stringify({
+    url: origin, conversationFileRetryMaxMs: maximum,
+  }))
+  expect(() => readJingworkLoginConfig(directory)).toThrow('authentication configuration requires')
+})
+it.each([
+  ['120', 120000],
+  ['Tue, 01 Dec 2026 00:02:00 GMT', 120000],
+  ['Mon, 30 Nov 2026 23:59:00 GMT', 0],
+  ['invalid', 0],
+  ['999999999999999999999', 0],
+  [null, 0],
+] as const)('retains a rejected file delivery status and Retry-After %s', async (retryAfter, delayMs) => {
+  const context = await fixture()
+  await persist(context)
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-01T00:00:00Z'))
+  onTestFinished(() => { now.mockRestore() })
+  context.send.mockResolvedValueOnce(new Response(null, {
+    status: 503, headers: retryAfter === null ? {} : { 'Retry-After': retryAfter },
+  }))
+  const attempt = context.auth.syncConversationFile(granted.user.uid, 'device', 'expert', {
+    path: '/literal/report.txt', seq: 1, source_id: 'thread:1:file:0', thread_id: 'thread',
+    timestamp: '2026-12-01T00:00:00Z',
+  }, new Uint8Array([1]), context.signal)
+  await expect(attempt).rejects.toBeInstanceOf(JingworkFileSyncError)
+  await expect(attempt).rejects.toMatchObject({
+    code: 'JINGWORK_FILE_SYNC_REJECTED', status: 503, retryAfterMs: delayMs,
+  })
 })
 it('reports a required missing or unreadable packaged deployment', async () => {
   const { directory } = await fixture()
@@ -468,4 +528,81 @@ it('preserves server image capabilities and defaults older catalogs to text', as
     { id: 'company:invalid', name: 'Invalid', provider: 'company', input: ['unsupported'] },
   ], default_model: null }))
   await expect(context.auth.models()).rejects.toThrow('Invalid enterprise model input capabilities')
+})
+
+it('reads administrator token limits and exact reasoning wire mappings', async () => {
+  const context = await fixture()
+  await persist(context)
+  const model = { id: 'company:chat', name: 'Chat', provider: 'company', input: ['text', 'image'],
+    contextWindow: 262144, maxTokens: 131072, reasoningEfforts: { high: 'provider-high', off: null, low: 'provider-low' } }
+  context.send.mockResolvedValueOnce(Response.json({ models: [model], default_model: model.id }))
+  const models = (await context.auth.models()).models
+  expect(models).toEqual([model])
+  expect(Object.keys(models[0]!.reasoningEfforts || {})).toEqual(['high', 'off', 'low'])
+  context.send.mockResolvedValueOnce(Response.json({ models: [{ ...model, reasoningEfforts: false }], default_model: model.id }))
+  expect((await context.auth.models()).models[0]?.reasoningEfforts).toBe(false)
+})
+
+it.each([
+  { contextWindow: 0 }, { maxTokens: '128K' }, { contextWindow: 100, maxTokens: 101 },
+  { reasoningEfforts: {} }, { reasoningEfforts: { high: '' } }, { reasoningEfforts: { off: null } },
+  { reasoningEfforts: { unsupported: 'value' } },
+])('rejects malformed enterprise model capabilities: %j', async (capabilities) => {
+  const context = await fixture()
+  await persist(context)
+  context.send.mockResolvedValueOnce(Response.json({ models: [{ id: 'company:chat', name: 'Chat', provider: 'company', ...capabilities }], default_model: null }))
+  await expect(context.auth.models()).rejects.toThrow('Invalid enterprise model')
+})
+
+it.each(['https://enterprise.example/work', 'https://enterprise.example/work/', 'https://enterprise.example', origin])(
+  'links user keys to the IAM console at the deployment root (%s)', async (url) => {
+    const context = await fixture()
+    const auth = new JingworkDesktopAuth({ url, requestTimeoutMs: 1000 }, context.directory, cipher, context.send)
+    expect(auth.userKeysUrl).toBe(new URL(url).origin + '/iam/console/#/user/keys')
+    expect(context.send).not.toHaveBeenCalled()
+  },
+)
+
+it('keeps backend-owned library and category labels while rejecting invalid wire labels', async () => {
+  const context = await fixture()
+  await persist(context)
+  const card = { id: 'shared:dynamic-skill', slug: 'dynamic-skill', name: 'Dynamic skill', description: 'Provided by the backend',
+    library: 'New enterprise library', category: 'New business category' }
+  context.send.mockResolvedValueOnce(Response.json({ data: [card] }))
+  expect(await context.auth.skills()).toEqual([card])
+  context.send.mockResolvedValueOnce(Response.json({ data: [{ ...card, category: ['invalid'] }] }))
+  await expect(context.auth.skills()).rejects.toThrow('Invalid enterprise Skill label')
+})
+
+it('retains cached credentials after a network failure and restores them on retry', async () => {
+  const context = await fixture()
+  const path = await persist(context)
+  const before = await readFile(path)
+  context.send.mockRejectedValueOnce(new TypeError('fetch failed'))
+  const restored = context.auth.restore()
+  await expect(restored).rejects.toBeInstanceOf(JingworkNetworkError)
+  await expect(restored).rejects.toMatchObject({ code: 'JINGWORK_NETWORK_UNAVAILABLE' })
+  expect(await readFile(path)).toEqual(before)
+  context.send.mockResolvedValueOnce(Response.json(granted.user))
+  expect(await context.auth.restore()).toBe(true)
+})
+
+it('keeps explicit request cancellation distinct from a network failure', async () => {
+  const context = await fixture()
+  const abort = new AbortController()
+  abort.abort(new Error('User cancelled'))
+  context.send.mockRejectedValueOnce(abort.signal.reason)
+  await expect(context.auth.begin(abort.signal)).rejects.toThrow('User cancelled')
+})
+
+it('reports the request deadline as an enterprise network failure', async () => {
+  const context = await fixture()
+  const send: typeof fetch = async (_input, init) => new Promise((_resolve, reject) => {
+    const signal = init?.signal
+    if (!signal) { reject(new Error('Missing request deadline')); return }
+    if (signal.aborted) { reject(signal.reason); return }
+    signal.addEventListener('abort', () => { reject(signal.reason) }, { once: true })
+  })
+  const auth = new JingworkDesktopAuth({ url: origin, requestTimeoutMs: 10 }, context.directory, cipher, send)
+  await expect(auth.begin(context.signal)).rejects.toMatchObject({ code: 'JINGWORK_NETWORK_UNAVAILABLE' })
 })

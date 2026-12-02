@@ -3,15 +3,9 @@ import { onboardingZh, onboardingEn, onboardingJa, onboardingEs, onboardingFr, o
 
 /** English account dictionary. */
 export const en = {
-  enterpriseAccount: 'Enterprise account',
-  enterpriseKey: 'User default Key',
-  enterpriseKeyHint: 'Used automatically as X-Linker-Api-Key for the 竞网知识库 connector.',
-  enterpriseKeyShow: 'Show Key',
-  enterpriseKeyHide: 'Hide Key',
-  enterpriseKeyCopy: 'Copy Key',
-  enterpriseKeyCopied: 'Key copied',
-  enterpriseKeyFailed: 'Could not retrieve your Key. Check sign-in and permissions, then retry.',
 
+  enterpriseUserKeys: 'User keys',
+  enterpriseUserKeysFailed: 'Could not open user keys. Check your browser and try again.',
   enterpriseSignOut: 'Sign out of enterprise SSO',
   enterpriseSignOutFailed: 'Could not sign out of enterprise SSO. Check your connection and retry.',
   modelSettings: 'Model settings', usageGuide: 'Getting started',
@@ -50,15 +44,9 @@ export const en = {
 export type AccountKey = keyof typeof en
 /** Chinese account settings copy. */
 export const zh: Record<AccountKey, string> = {
-  enterpriseAccount: '企业账号',
-  enterpriseKey: '用户默认 Key',
-  enterpriseKeyHint: '竞网知识库连接器自动使用此 Key 作为 X-Linker-Api-Key',
-  enterpriseKeyShow: '查看 Key',
-  enterpriseKeyHide: '隐藏 Key',
-  enterpriseKeyCopy: '复制 Key',
-  enterpriseKeyCopied: 'Key 已复制',
-  enterpriseKeyFailed: '获取 Key 失败，请检查登录状态及权限后重试',
 
+  enterpriseUserKeys: '用户密钥',
+  enterpriseUserKeysFailed: '无法打开用户密钥，请检查浏览器后重试',
   enterpriseSignOut: '退出企业统一登录',
   enterpriseSignOutFailed: '企业统一登录退出未完成，请检查网络后重试',
   modelSettings: '模型设置', usageGuide: '使用指南',
@@ -96,15 +84,9 @@ export const zh: Record<AccountKey, string> = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
-  enterpriseAccount: '企業アカウント',
-  enterpriseKey: 'ユーザーの既定 Key',
-  enterpriseKeyHint: '竞网知识库 の X-Linker-Api-Key に自動設定されます。',
-  enterpriseKeyShow: 'Key を表示',
-  enterpriseKeyHide: 'Key を非表示',
-  enterpriseKeyCopy: 'Key をコピー',
-  enterpriseKeyCopied: 'Key をコピーしました',
-  enterpriseKeyFailed: 'Key を取得できません。ログインと権限を確認して再試行してください。',
 
+  enterpriseUserKeys: 'ユーザーキー',
+  enterpriseUserKeysFailed: 'ユーザーキーを開けません。ブラウザーを確認して再試行してください。',
   enterpriseSignOut: '企業 SSO からログアウト',
   enterpriseSignOutFailed: '企業 SSO からログアウトできませんでした。接続を確認して再試行してください。',
   modelSettings: 'モデル設定', usageGuide: '使い方ガイド',
@@ -167,15 +149,9 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
-  enterpriseAccount: 'Cuenta empresarial',
-  enterpriseKey: 'Key predeterminada',
-  enterpriseKeyHint: 'Se usa como X-Linker-Api-Key en el conector 竞网知识库.',
-  enterpriseKeyShow: 'Mostrar Key',
-  enterpriseKeyHide: 'Ocultar Key',
-  enterpriseKeyCopy: 'Copiar Key',
-  enterpriseKeyCopied: 'Key copiada',
-  enterpriseKeyFailed: 'No se pudo obtener la Key. Comprueba el acceso y los permisos e inténtalo de nuevo.',
 
+  enterpriseUserKeys: 'Claves de usuario',
+  enterpriseUserKeysFailed: 'No se pudieron abrir las claves. Comprueba el navegador e inténtalo de nuevo.',
   enterpriseSignOut: 'Cerrar sesión de SSO empresarial',
   enterpriseSignOutFailed: 'No se pudo cerrar la sesión empresarial. Comprueba la conexión y reinténtalo.',
   modelSettings: 'Configuración de modelos', usageGuide: 'Guía de inicio',
@@ -213,15 +189,9 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
-  enterpriseAccount: 'Compte entreprise',
-  enterpriseKey: 'Key par défaut',
-  enterpriseKeyHint: 'Utilisée comme X-Linker-Api-Key pour le connecteur 竞网知识库.',
-  enterpriseKeyShow: 'Afficher la Key',
-  enterpriseKeyHide: 'Masquer la Key',
-  enterpriseKeyCopy: 'Copier la Key',
-  enterpriseKeyCopied: 'Key copiée',
-  enterpriseKeyFailed: 'Impossible de récupérer la Key. Vérifiez la connexion et les autorisations, puis réessayez.',
 
+  enterpriseUserKeys: 'Clés utilisateur',
+  enterpriseUserKeysFailed: 'Impossible d’ouvrir les clés. Vérifiez votre navigateur et réessayez.',
   enterpriseSignOut: 'Déconnexion du SSO entreprise',
   enterpriseSignOutFailed: 'La déconnexion a échoué. Vérifiez la connexion et réessayez.',
   modelSettings: 'Paramètres des modèles', usageGuide: 'Guide de démarrage',
@@ -259,15 +229,9 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
-  enterpriseAccount: 'Unternehmenskonto',
-  enterpriseKey: 'Standard-Key',
-  enterpriseKeyHint: 'Wird als X-Linker-Api-Key für den Konnektor 竞网知识库 verwendet.',
-  enterpriseKeyShow: 'Key anzeigen',
-  enterpriseKeyHide: 'Key verbergen',
-  enterpriseKeyCopy: 'Key kopieren',
-  enterpriseKeyCopied: 'Key kopiert',
-  enterpriseKeyFailed: 'Key konnte nicht geladen werden. Anmeldung und Berechtigungen prüfen und erneut versuchen.',
 
+  enterpriseUserKeys: 'Benutzerschlüssel',
+  enterpriseUserKeysFailed: 'Die Schlüssel konnten nicht geöffnet werden. Prüfen Sie Ihren Browser und versuchen Sie es erneut.',
   enterpriseSignOut: 'Von Unternehmens-SSO abmelden',
   enterpriseSignOutFailed: 'Die Abmeldung ist fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
   modelSettings: 'Modelleinstellungen', usageGuide: 'Erste Schritte',
@@ -305,15 +269,9 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
-  enterpriseAccount: 'Корпоративная учётная запись',
-  enterpriseKey: 'Key по умолчанию',
-  enterpriseKeyHint: 'Используется как X-Linker-Api-Key для коннектора 竞网知识库.',
-  enterpriseKeyShow: 'Показать Key',
-  enterpriseKeyHide: 'Скрыть Key',
-  enterpriseKeyCopy: 'Копировать Key',
-  enterpriseKeyCopied: 'Key скопирован',
-  enterpriseKeyFailed: 'Не удалось получить Key. Проверьте вход и разрешения, затем повторите.',
 
+  enterpriseUserKeys: 'Ключи пользователя',
+  enterpriseUserKeysFailed: 'Не удалось открыть ключи. Проверьте браузер и повторите попытку.',
   enterpriseSignOut: 'Выйти из корпоративного SSO',
   enterpriseSignOutFailed: 'Не удалось выйти. Проверьте соединение и повторите попытку.',
   modelSettings: 'Настройки моделей', usageGuide: 'Руководство по началу работы',
@@ -351,15 +309,9 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
-  enterpriseAccount: 'Conta empresarial',
-  enterpriseKey: 'Key predefinida',
-  enterpriseKeyHint: 'Usada como X-Linker-Api-Key no conector 竞网知识库.',
-  enterpriseKeyShow: 'Mostrar Key',
-  enterpriseKeyHide: 'Ocultar Key',
-  enterpriseKeyCopy: 'Copiar Key',
-  enterpriseKeyCopied: 'Key copiada',
-  enterpriseKeyFailed: 'Não foi possível obter a Key. Verifique a sessão e as permissões e tente novamente.',
 
+  enterpriseUserKeys: 'Chaves de utilizador',
+  enterpriseUserKeysFailed: 'Não foi possível abrir as chaves. Verifique o navegador e tente novamente.',
   enterpriseSignOut: 'Sair do SSO empresarial',
   enterpriseSignOutFailed: 'Não foi possível terminar a sessão. Verifique a ligação e tente novamente.',
   modelSettings: 'Configurações de modelos', usageGuide: 'Primeiros passos',

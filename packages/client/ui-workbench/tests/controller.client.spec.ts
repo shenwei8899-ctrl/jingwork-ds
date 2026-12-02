@@ -382,3 +382,40 @@ it('does not publish a library read after controller disposal', async () => {
   await loading
   expect(controller.source.getSnapshot()).toBe(snapshot)
 })
+
+it('publishes new preset readiness while enterprise requests wait or fail', async () => {
+  const directory = Promise.withResolvers<never>()
+  const presets = [{ id: 'workbench-created', isDefault: false }]
+  const { controller } = fixture({
+    listPresets: async () => ({ ok: true, value: { presets } }),
+    listEnterprise: () => directory.promise,
+    listKnowledgeBases: async () => { throw new Error('Offline') },
+    listModels: async () => { throw new Error('Offline') },
+  })
+  const loaded = controller.load()
+  await vi.waitFor(() => { expect(controller.source.getSnapshot().roster).toEqual(presets) })
+  directory.reject(new Error('Offline'))
+  await loaded
+  expect(controller.source.getSnapshot()).toMatchObject({ roster: presets, error: 'loadError' })
+  controller.dispose()
+})
+
+it('ignores an older roster read after a newer activation refresh and after disposal', async () => {
+  const older = Promise.withResolvers<Awaited<ReturnType<WorkbenchPorts['listPresets']>>>()
+  const disposed = Promise.withResolvers<Awaited<ReturnType<WorkbenchPorts['listPresets']>>>()
+  const presets = [{ id: 'workbench-created', isDefault: false }]
+  const listPresets = vi.fn<WorkbenchPorts['listPresets']>()
+    .mockReturnValueOnce(older.promise).mockResolvedValueOnce({ ok: true, value: { presets } }).mockReturnValueOnce(disposed.promise)
+  const { controller } = fixture({ listPresets })
+  const first = controller.load()
+  await controller.load()
+  older.resolve({ ok: true, value: { presets: [] } })
+  await first
+  expect(controller.source.getSnapshot().roster).toEqual(presets)
+  const last = controller.load()
+  controller.dispose()
+  const stopped = controller.source.getSnapshot()
+  disposed.resolve({ ok: true, value: { presets: [] } })
+  await last
+  expect(controller.source.getSnapshot()).toBe(stopped)
+})

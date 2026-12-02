@@ -4,8 +4,6 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { CommandUiContract } from '@deepseek-ai/dsh-client-ui-commands/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { IconDataOutlineRegular, IconSkillOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import { JINGWORK_KNOWLEDGE } from '../connector-catalog.ts'
-import { JINGWORK_SKILLS } from './jingwork-skills.ts'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -58,17 +56,10 @@ export function registerSessionResources(ctx: Context): void {
             signal.throwIfAborted()
             requireAvailable(sessionId, 'skills')
             if (!result.ok) throw new Error('Skill catalog request failed')
-            return result.value.skills.map((skill) => {
-              const bundled = JINGWORK_SKILLS.find(item => item.slug === skill.name)
-              return {
-                id: skill.name,
-                label: bundled === undefined ? skill.name : t(bundled.nameKey),
-                detail: `${skill.name} · ${bundled === undefined ? skill.description : t(bundled.descriptionKey)}`,
-                group: bundled === undefined
-                  ? { name: 'other', label: t('sessionOtherSkills') }
-                  : { name: bundled.category, label: t(`jingworkCategory_${bundled.category}`) },
-              }
-            })
+            return result.value.skills.map(skill => ({
+              id: skill.name, label: skill.name, detail: `${skill.name} · ${skill.description}`,
+              group: { name: 'other', label: t('sessionOtherSkills') },
+            }))
           })
         } catch (_error: unknown) {
           // Remote bodies and filesystem paths are excluded from the menu's retry notice.
@@ -87,10 +78,10 @@ export function registerSessionResources(ctx: Context): void {
       options: async ({ sessionId }, signal) => {
         requireAvailable(sessionId, 'knowledge')
         try {
-          const result = await ctx.remote.workbenchConnectors.listKnowledge(JINGWORK_KNOWLEDGE.url, JINGWORK_KNOWLEDGE.slug, signal)
+          const result = await ctx.remote.workbenchConnectors.enterpriseKnowledge(signal)
           signal.throwIfAborted()
           requireAvailable(sessionId, 'knowledge')
-          if (!result.ok || result.value.status !== 'ready') throw new Error('Knowledge catalog request failed')
+          if (!result.ok) throw new Error('Knowledge catalog request failed')
           return result.value.bases.map(base => ({ id: base.id, label: base.name, detail: base.description }))
         } catch (_error: unknown) {
           // Gateway bodies may contain secrets; only localized recovery text reaches the view.

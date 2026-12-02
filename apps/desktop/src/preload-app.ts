@@ -114,7 +114,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
         ipcRenderer.invoke(DESKTOP_IPC.jingworkSubmitSkill, skill) as Promise<string>,
       downloadSkill: (id: string) => ipcRenderer.invoke(DESKTOP_IPC.jingworkDownloadSkill, id),
       name: () => ipcRenderer.invoke(DESKTOP_IPC.jingworkAccount) as Promise<string | null>,
-      defaultKey: () => ipcRenderer.invoke(DESKTOP_IPC.jingworkDefaultKey) as Promise<string>,
+      openUserKeys: () => ipcRenderer.invoke(DESKTOP_IPC.jingworkOpenUserKeys) as Promise<void>,
       subscribe: (listener: () => void) => {
         const handle = (): void => { listener() }
         ipcRenderer.on(DESKTOP_IPC.enterWorkspace, handle)

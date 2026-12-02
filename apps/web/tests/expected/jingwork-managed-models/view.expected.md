@@ -1,0 +1,97 @@
+- dialog "设置":
+  - text: 设置
+  - navigation:
+    - button "通用设置"
+    - button "模型"
+    - button "插件管理"
+    - button "Agent 预设"
+    - button "远程连接"
+  - button "打开配置文件"
+  - button "关闭"
+  - heading "模型" [level=2]
+  - paragraph: 使用管理员配置的企业模型，无需填写 API 密钥
+  - list:
+    - listitem:
+      - text: 小竞同学 后台下发
+      - img "API 密钥已配置"
+      - button "查看 小竞同学 (jingwork-enterprise)": 查看
+      - paragraph: 后台统一配置，仅供查看；如需调整，请在企业后台修改
+      - text: 小竞同学 jingwork-enterprise API 密钥
+      - button "认证说明": "?"
+      - textbox "API 密钥" [disabled]:
+        - /placeholder: •••••••••••••
+      - paragraph: 使用已保存的 API key。
+      - group:
+        - text: 配置详情 显示名称
+        - textbox "显示名称" [disabled]:
+          - /placeholder: jingwork-enterprise
+          - text: 小竞同学
+        - text: API 地址
+        - textbox "API 地址" [disabled]:
+          - /placeholder: http://127.0.0.1:1234/v1
+          - text: http://127.0.0.1:1234/v1
+        - text: API 协议
+        - combobox "API 协议" [disabled]:
+          - option "OpenAI Chat Completions" [selected]
+          - option "OpenAI Responses"
+          - option "Anthropic Messages"
+          - option "Gemini API"
+        - group "重试策略":
+          - text: 重试策略
+          - combobox "重试策略" [disabled]:
+            - option "默认（仅临时错误）" [selected]
+            - option "仅临时错误"
+            - option "所有错误"
+        - region "模型目录":
+          - text: 模型目录 已自定义模型目录
+          - button "恢复默认模型" [disabled]
+          - button "获取可用模型" [disabled]
+          - button "调整模型顺序 1" [disabled]
+          - textbox "模型 ID 1" [disabled]:
+            - /placeholder: 模型 ID
+            - text: company:chat
+          - button "模型选项 1" [expanded]
+          - button "删除模型 1" [disabled]
+          - textbox "显示名称 1" [disabled]:
+            - /placeholder: 显示名称
+            - text: 企业模型
+          - text: 上下文窗口
+          - textbox "上下文窗口 1" [disabled]:
+            - /placeholder: 1M
+            - text: "262144"
+          - text: 最大输出 token 数
+          - textbox "最大输出 token 数 1" [disabled]:
+            - /placeholder: 128K
+            - text: "131072"
+          - group "输入类型 1":
+            - text: 输入类型
+            - checkbox "文本" [checked] [disabled]
+            - text: 文本
+            - checkbox "图片" [disabled]
+            - text: 图片
+          - group "推理等级 1":
+            - text: 推理等级
+            - button "推理等级说明": "?"
+            - switch "推理等级 1" [checked] [disabled]
+            - combobox "档位 1" [disabled]:
+              - option "off"
+              - option "minimal"
+              - option "low"
+              - option "medium"
+              - option "high"
+              - option "xhigh"
+              - option "max" [selected]
+            - textbox "max API 参数值" [disabled]:
+              - /placeholder: max
+              - text: max
+            - button "删除档位 max" [disabled]
+            - button "添加档位" [disabled]
+          - button "添加模型" [disabled]
+      - button "关闭"
+  - button "添加模型提供商"
+  - heading "服务端模型" [level=3]
+  - button "刷新列表"
+  - combobox "服务端模型":
+    - option "企业模型 · company" [selected]
+  - text: 当前会话可在输入框的模型选择器中切换
+  - button "已设为默认" [disabled]

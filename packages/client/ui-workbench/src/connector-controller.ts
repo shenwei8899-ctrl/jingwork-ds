@@ -4,14 +4,17 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { z } from 'zod'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
-import { connectorCredentialRef, JINGWORK_KNOWLEDGE } from './connector-catalog.ts'
+import { connectorCredentialRef, RETIRED_ENTERPRISE_CONNECTOR } from './connector-catalog.ts'
 import { withKnowledgeClient, parseKnowledgeCatalog, discoverKnowledgeTools, resolveKnowledgeTools } from './mcp-knowledge.ts'
-import { bearerHeaders, customConnectorHeaders } from './custom-connector.ts'
+import { bearerHeaders, customConnectorHeaders, savedConnectorAuthorization } from './custom-connector.ts'
+import { enterpriseRequest, enterpriseMcpCatalog } from './enterprise-resources.ts'
 
 /** Deployment-owned time limit for a connection test. */
 export interface ConnectorTestPolicy {
   /** Maximum elapsed request time in milliseconds. */
   timeoutMs: number
+  /** Maximum complete enterprise directory response bytes. */
+  maxBytes: number
 }
 
 /** Tests negotiate MCP and verify Know catalog access without saving settings or credentials. */
@@ -28,15 +31,50 @@ export class ConnectorController extends TypertRemoteService {
     ctx.effect(() => () => { this.lifetime.abort() }, 'workbench: connector test lifetime')
   }
 
-  /** Merge optional draft headers with saved authentication without exposing stored values.
+  /** Read published MCP metadata without connection settings.
+   * @param signal Request cancellation.
+   * @returns Current enterprise server directory.
+   */
+  @Remote
+  async enterpriseCatalog(signal?: AbortSignal): Promise<{ slug: string; name: string; description: string }[]> {
+    const value = await enterpriseRequest('/mcp', { signal: AbortSignal.any([this.lifetime.signal, ...(signal ? [signal] : [])]) }, this.config.maxBytes)
+    return enterpriseMcpCatalog.parse(value).data
+  }
+
+  /** Discover enabled tools through the backend without receiving its connection settings.
+   * @param slug Published server identifier.
+   * @param signal Request cancellation.
+   * @returns Current tool names and descriptions.
+   */
+  @Remote
+  async enterpriseTools(slug: string, signal?: AbortSignal): Promise<{ status: 'connected'; tools: { name: string; description: string }[] }> {
+    z.string().min(1).max(256).parse(slug)
+    const value = await enterpriseRequest(`/mcp/tools?slug=${encodeURIComponent(slug)}`, {
+      signal: AbortSignal.any([this.lifetime.signal, ...(signal ? [signal] : [])]),
+    }, this.config.maxBytes)
+    const result = z.object({ tools: z.array(z.object({ name: z.string(), description: z.string().optional() })) }).parse(value)
+    return { status: 'connected', tools: result.tools.map(tool => ({ name: tool.name, description: tool.description ?? '' })) }
+  }
+
+  /** Read the authorized knowledge directory from the backend.
+   * @param signal Request cancellation.
+   * @returns Current account knowledge bases.
+   */
+  @Remote
+  async enterpriseKnowledge(signal?: AbortSignal): Promise<{ status: 'ready'; bases: { id: string; name: string; description: string }[] }> {
+    const value = await enterpriseRequest('/knowledge-bases', { signal: AbortSignal.any([this.lifetime.signal, ...(signal ? [signal] : [])]) }, this.config.maxBytes)
+    return { status: 'ready', bases: z.array(z.object({ id: z.string(), name: z.string(), description: z.string() })).parse(value) }
+  }
+
+  /** Save Authorization without persisting the current user default Key.
    * @param slug Existing or newly allocated connector namespace.
    * @param authorization Draft Authorization value, empty to retain the saved value.
-   * @param linkerApiKey Draft X-Linker-Api-Key, empty to retain the saved value.
+   * @param linkerApiKey Legacy argument; ignored because the current user default Key is resolved at connection time.
    * @returns Whether credentials were stored successfully.
    */
   @Remote
   async saveCredentials(slug: string, authorization: string, linkerApiKey: string): Promise<boolean> {
-    if (slug === JINGWORK_KNOWLEDGE.slug) return false
+    if (slug === RETIRED_ENTERPRISE_CONNECTOR) return false
     const request = z.object({
       slug: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
       authorization: z.string().max(65536),
@@ -44,12 +82,11 @@ export class ConnectorController extends TypertRemoteService {
     }).safeParse({ slug, authorization, linkerApiKey })
     if (!request.success) return false
     try {
-      const headers = await customConnectorHeaders(this.ctx, slug, '')
+      const headers = await savedConnectorAuthorization(this.ctx, slug)
       if (authorization.trim()) Object.assign(headers, bearerHeaders(authorization))
-      if (linkerApiKey.trim()) headers['X-Linker-Api-Key'] = linkerApiKey.trim()
       if (!headers.Authorization?.trim()) return false
       await this.ctx.credentials.set(credentialRef(connectorCredentialRef(slug)), JSON.stringify({
-        authorization: headers.Authorization, linker_api_key: headers['X-Linker-Api-Key'] ?? '',
+        authorization: headers.Authorization,
       }))
       return true
     } catch (_error: unknown) {
@@ -104,7 +141,7 @@ export class ConnectorController extends TypertRemoteService {
    * @param url HTTP MCP service address.
    * @param key Draft Authorization value, empty to retain the saved value.
    * @param slug Existing connector namespace, empty for an unsaved connector.
-   * @param linkerApiKey Optional draft X-Linker-Api-Key, empty to retain the saved value.
+   * @param linkerApiKey Legacy argument; ignored in favor of the current user default Key.
    * @param signal Request cancellation signal.
    * @returns A safe status without server response bodies or credential values.
    */
@@ -127,9 +164,8 @@ export class ConnectorController extends TypertRemoteService {
     let connected = false
     const tools: { name: string; description: string }[] = []
     try {
-      const headers = slug ? await customConnectorHeaders(this.ctx, slug, url) : {}
+      const headers = await customConnectorHeaders(this.ctx, slug, url, combined)
       if (key.trim()) Object.assign(headers, bearerHeaders(key))
-      if (linkerApiKey?.trim()) headers['X-Linker-Api-Key'] = linkerApiKey.trim()
       const transport = new StreamableHTTPClientTransport(new URL(url), {
         requestInit: { headers },
         fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, combined]) : combined }),

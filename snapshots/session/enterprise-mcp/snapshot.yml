@@ -1,0 +1,8 @@
+version: 1
+scenario: enterprise-mcp
+profile: headless
+composition: enterprise-mcp
+recording: authored
+header:
+  class: enterprise-mcp
+  pin: true

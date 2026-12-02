@@ -336,3 +336,15 @@ it('exposes channel choices and scoped subscriptions without exposing updater ob
   dispose()
   expect(electron.ipcRenderer.off).toHaveBeenCalledWith(DESKTOP_IPC.updatesChannelChanged, handler)
 })
+
+it('offers the IAM console opener without exposing a default-key reader', async () => {
+  vi.stubGlobal('location', new URL('dsh-app://app/'))
+  vi.stubGlobal('process', { ...process, isMainFrame: true, argv: ['electron', '--dsh-jingwork-account'] })
+  await import('../src/preload-app.ts')
+  const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshJingwork')?.[1] as {
+    openUserKeys(): Promise<void>
+  }
+  expect(api).not.toHaveProperty('defaultKey')
+  await api.openUserKeys()
+  expect(electron.ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith(DESKTOP_IPC.jingworkOpenUserKeys)
+})

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { JingworkDesktopAuth } from '../src/jingwork-auth.ts'
+import { JingworkDesktopAuth, JingworkNetworkError } from '../src/jingwork-auth.ts'
 import { startJingworkConversationSync } from '../src/jingwork-conversation-sync.ts'
 import { logRecord, type ConversationLogSource } from '../src/conversation-log-source.ts'
 
@@ -83,7 +83,7 @@ it('backfills history, retries an uncertain batch, persists receipts and isolate
   const path = join(directory, 'jingwork', createHash('sha256').update(origin).digest('hex') + '-conversation-sync.json')
   const state: unknown = JSON.parse(await readFile(path, 'utf8'))
   expect(state).toMatchObject({ sessions: { 'historical-session': { uid: 'owner-one', after: 1 } } })
-  expect(report).toHaveBeenCalledWith(true, 'connection lost after backend commit')
+  expect(report).toHaveBeenCalledWith(true, new JingworkNetworkError(new Error('transport')).message)
   await auth.signOut()
   send.mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json({ ...granted, user: { ...granted.user, uid: 'owner-two' } }))
   await auth.complete(await auth.begin(new AbortController().signal), new AbortController().signal)
@@ -97,6 +97,152 @@ it('backfills history, retries an uncertain batch, persists receipts and isolate
   await stopOther()
   expect(read).not.toHaveBeenCalled()
   expect(deliveries).toHaveLength(2)
+})
+
+async function retryFixture(reject: (source: string, attempt: number) => Response | undefined, sessions = ['session']) {
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-file-backoff-'))
+  const stops: (() => Promise<void>)[] = []
+  const restorations: (() => void)[] = []
+  onTestFinished(async () => {
+    await Promise.all(stops.map(stop => stop()))
+    restorations.forEach((restore) => { restore() })
+    await rm(directory, { recursive: true, force: true })
+  })
+  const filePath = join(directory, 'report.txt')
+  await writeFile(filePath, 'same bytes')
+  const time = { now: Date.parse('2026-12-01T00:00:00Z'), cursor: 1, extraFile: false }
+  const attempts: { source: string; at: number; scan: number }[] = []
+  const text: { source: string; cursor: number }[] = []
+  const report = vi.fn()
+  let scans = 0
+  const send = vi.fn<typeof fetch>(async (url, init) => {
+    if (typeof url !== 'string') throw new Error('Expected URL string')
+    if (url.endsWith('/api/auth/cli/sessions')) return Response.json(issued)
+    if (url.endsWith('/token')) return Response.json(granted)
+    if (url.endsWith('/files/sync')) {
+      if (!(init?.body instanceof FormData)) throw new Error('Expected multipart delivery')
+      const metadata = init.body.get('metadata')
+      if (typeof metadata !== 'string') throw new Error('Expected source metadata')
+      const fields: unknown = JSON.parse(metadata)
+      if (!logRecord(fields) || typeof fields.source_id !== 'string') throw new Error('Expected source identifier')
+      attempts.push({ source: fields.source_id, at: Date.now(), scan: scans })
+      const rejected = reject(fields.source_id, attempts.filter(item => item.source === fields.source_id).length)
+      return rejected ?? Response.json({ id: fields.source_id, size: 10,
+        sha256: createHash('sha256').update('same bytes').digest('hex') })
+    }
+    if (typeof init?.body !== 'string') throw new Error('Expected text batch')
+    const batch: unknown = JSON.parse(init.body)
+    if (!logRecord(batch) || !Array.isArray(batch.events)) throw new Error('Expected text events')
+    for (const event of batch.events) {
+      if (!logRecord(event) || typeof event.thread_id !== 'string') throw new Error('Expected text source')
+      text.push({ source: event.thread_id, cursor: time.cursor })
+    }
+    return Response.json({ received: batch.events.length, inserted: batch.events.length })
+  })
+  const auth = new JingworkDesktopAuth({ url: origin, requestTimeoutMs: 1000 }, directory, {
+    encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString(),
+  }, send)
+  await auth.complete(await auth.begin(new AbortController().signal), new AbortController().signal)
+  const now = vi.spyOn(Date, 'now').mockImplementation(() => time.now)
+  restorations.push(() => { now.mockRestore() })
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  restorations.push(() => { random.mockRestore() })
+  const source: ConversationLogSource = {
+    list: async () => { scans++; return sessions },
+    read: async (id, after) => ({ cursor: time.cursor, agentId: 'expert', agentName: 'Expert', createdAt: 1,
+      events: after < time.cursor ? [{ event_id: `${id}:${time.cursor}`, thread_id: id,
+        event_type: 'assistant_message', content: 'Updated text', timestamp: '2026-12-01T00:00:00Z' }] : [],
+      files: (time.extraFile ? [0, 1, 2] : [0, 1]).map(index => ({ path: filePath, seq: index === 2 ? 4 : 1,
+        source_id: `${id}:file:${index}`, thread_id: id, timestamp: '2026-12-01T00:00:00Z' })) }),
+  }
+  const ledger = join(directory, 'jingwork', createHash('sha256').update(origin).digest('hex') + '-conversation-sync.json')
+  return {
+    time, attempts, text, report, ledger,
+    start(maxRetryMs = 16) {
+      const stop = startJingworkConversationSync(auth, source, directory, 1, 1000, report, maxRetryMs)
+      stops.push(stop)
+      return stop
+    },
+    async settledAttempts(count: number) {
+      await expect.poll(() => attempts.length).toBe(count)
+      const scan = attempts.at(-1)?.scan ?? 0
+      await expect.poll(() => scans).toBeGreaterThan(scan)
+    },
+  }
+}
+
+it('backs off files exponentially while text continues and retains independent sources with equal content', async () => {
+  const fixture = await retryFixture((source, attempt) => ((source.endsWith(':0') && attempt <= 2)
+    || (source.endsWith(':2') && attempt === 1))
+    ? new Response(null, { status: 500 }) : undefined)
+  const start = fixture.time.now
+  const stop = fixture.start()
+  await fixture.settledAttempts(2)
+  expect(fixture.attempts.map(item => item.source)).toEqual(['session:file:0', 'session:file:1'])
+  await expect.poll(async () => {
+    const value: unknown = JSON.parse(await readFile(fixture.ledger, 'utf8'))
+    return value
+  }).toMatchObject({
+    sessions: { session: { after: 1, uploadedFiles: ['session:file:1'] } },
+  })
+  fixture.time.now = start + 2
+  fixture.time.cursor = 2
+  await expect.poll(() => fixture.text).toContainEqual({ source: 'session', cursor: 2 })
+  expect(fixture.attempts).toHaveLength(2)
+  expect(fixture.report).not.toHaveBeenCalledWith(false)
+  fixture.time.now = start + 3
+  await fixture.settledAttempts(3)
+  fixture.time.now = start + 8
+  fixture.time.cursor = 3
+  await expect.poll(() => fixture.text).toContainEqual({ source: 'session', cursor: 3 })
+  expect(fixture.attempts).toHaveLength(3)
+  fixture.time.now = start + 9
+  await fixture.settledAttempts(4)
+  await expect.poll(async () => {
+    const value: unknown = JSON.parse(await readFile(fixture.ledger, 'utf8'))
+    return value
+  }).toMatchObject({
+    sessions: { session: { after: 3, filesAfter: 3, mutationsAfter: 3, uploadedFiles: [] } },
+  })
+  expect(fixture.attempts.map(item => item.at - start)).toEqual([0, 0, 3, 9])
+  expect(fixture.report).toHaveBeenCalledWith(false)
+  fixture.time.now = start + 10
+  fixture.time.cursor = 4
+  fixture.time.extraFile = true
+  await fixture.settledAttempts(5)
+  fixture.time.now = start + 12
+  fixture.time.cursor = 5
+  await expect.poll(() => fixture.text).toContainEqual({ source: 'session', cursor: 5 })
+  expect(fixture.attempts).toHaveLength(5)
+  fixture.time.now = start + 13
+  await fixture.settledAttempts(6)
+  expect(fixture.attempts.at(-1)).toMatchObject({ source: 'session:file:2', at: start + 13 })
+  await stop()
+})
+
+it.each([
+  [429, '120'],
+  [503, 'Tue, 01 Dec 2026 00:02:00 GMT'],
+] as const)('honors Retry-After for %s across sessions and cancels a deferred retry', async (status, retryAfter) => {
+  const fixture = await retryFixture((source, attempt) => source === 'first:file:0' && attempt === 1
+    ? new Response(null, { status, headers: { 'Retry-After': retryAfter } }) : undefined, ['first', 'second'])
+  const start = fixture.time.now
+  const stop = fixture.start(10)
+  await fixture.settledAttempts(1)
+  expect(fixture.attempts[0]?.source).toBe('first:file:0')
+  fixture.time.now = start + 119999
+  fixture.time.cursor = 2
+  await expect.poll(() => fixture.text).toContainEqual({ source: 'second', cursor: 2 })
+  expect(fixture.attempts).toHaveLength(1)
+  await stop()
+  fixture.time.now = start + 120000
+  expect(fixture.attempts).toHaveLength(1)
+  const resumed = fixture.start(10)
+  await fixture.settledAttempts(5)
+  await resumed()
+  expect(fixture.attempts.map(item => item.source)).toEqual([
+    'first:file:0', 'first:file:0', 'first:file:1', 'second:file:0', 'second:file:1',
+  ])
 })
 
 it.each([undefined, 9])('backfills mutations behind text and explicit-file cursor %s and retries missing files', async (filesAfter) => {

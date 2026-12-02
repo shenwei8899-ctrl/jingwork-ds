@@ -20,6 +20,8 @@
     "apps/web/tests/super-agent.e2e.ts",
     "apps/web/tests/workbench-skills.e2e.ts",
     "apps/web/tests/workbench.e2e.ts",
+    "apps/web/tests/workbench-connector-auth.e2e.ts",
+    "apps/web/tests/workbench-agent-readiness.e2e.ts",
     "packages/client/ui-workbench/tests/presets.host.spec.ts",
     "apps/web/tests/device-pairing.e2e.ts",
     "apps/web/tests/pairing-completion.e2e.ts",

@@ -1,0 +1,13 @@
+- article:
+  - heading "Readiness agent" [level=2]
+  - text: Agent ID {{agentId}}
+  - button "Copy ID"
+  - text: Ready
+  - switch "Enable agent" [checked]
+  - paragraph: Clarify goals, plan tasks and help with everyday work
+  - button "Edit"
+  - button "Duplicate"
+  - button "Export"
+  - button "Delete"
+  - button "Set as default"
+  - button "Start chat"

@@ -187,6 +187,7 @@ vi.mock('../src/jingwork-conversation-sync.ts', () => ({ startJingworkConversati
 vi.mock('../src/jingwork-models.ts', () => ({ startJingworkModels: async () => ({ dispose: async () => {} }) }))
 vi.mock('../src/jingwork-knowledge.ts', () => ({ startJingworkKnowledge: async () => ({ environment: {}, dispose: async () => {} }) }))
 vi.mock('../src/jingwork-window.ts', () => ({
+  restoreJingworkAccount: async (_locale: DesktopLocale, auth: { restore: () => Promise<boolean> }) => auth.restore(),
   openJingworkWelcome: (_locale: DesktopLocale, _auth: unknown, enter: () => Promise<void>) => {
     state.jingworkEnter = async () => { state.jingworkActive = true; await enter() }
     return { once: vi.fn(), hide: vi.fn(), close: state.closeWelcome, isDestroyed: () => false,

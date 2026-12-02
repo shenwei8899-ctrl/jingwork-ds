@@ -8,6 +8,11 @@ import { z } from 'zod'
 import { ConnectorController } from '../src/connector-controller.ts'
 import { apply, parseKnowledgeCatalog } from '../src/mcp-knowledge.ts'
 
+vi.mock('../src/enterprise-resources.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/enterprise-resources.ts')>(),
+  enterpriseRequest: vi.fn(async () => ({ key: `aimkey_${'a'.repeat(64)}` })),
+}))
+
 const rpcSchema = z.object({
   id: z.union([z.string(), z.number()]).optional(), method: z.string(),
   params: z.object({
@@ -22,7 +27,7 @@ async function fixture(protocol: 'legacy' | 'linker', denied = false, supportsQu
   const failures: unknown[] = []
   const respond = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     if (request.method !== 'POST') { response.writeHead(405).end(); return }
-    if (request.headers.authorization !== 'Bearer fixture-gateway' || request.headers['x-linker-api-key'] !== 'aimkey_fixture') {
+    if (request.headers.authorization !== 'Bearer fixture-gateway' || request.headers['x-linker-api-key'] !== `aimkey_${'a'.repeat(64)}`) {
       response.writeHead(401).end()
       return
     }
@@ -72,7 +77,9 @@ async function fixture(protocol: 'legacy' | 'linker', denied = false, supportsQu
   const register = vi.fn<Context['tools']['register']>()
   ctx.provide('tools', { register } as never)
   const url = `http://127.0.0.1:${address.port}/mcp`
-  return { ctx, url, calls, register, catalogName, queryName, controller: new ConnectorController(ctx, { timeoutMs: 2000 }) }
+  return { ctx, url, calls, register, catalogName, queryName,
+    controller: new ConnectorController(ctx, { timeoutMs: 2000, maxBytes: 262144 }),
+  }
 }
 
 it.each(['legacy', 'linker'] as const)('lists and searches assigned knowledge over the %s protocol', async (protocol) => {

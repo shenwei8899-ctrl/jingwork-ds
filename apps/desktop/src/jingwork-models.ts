@@ -2,13 +2,14 @@
 import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
-import type { JingworkDesktopAuth } from './jingwork-auth.ts'
+import { JingworkNetworkError, type JingworkDesktopAuth } from './jingwork-auth.ts'
 
 /** Bind a model-only relay to the current desktop process.
  * @param auth Native owner of the IAM-bound device credential.
+ * @param networkMessage Localized guidance for failed backend connections.
  * @returns Private connection settings and shutdown ownership.
  */
-export async function startJingworkModels(auth: JingworkDesktopAuth): Promise<{
+export async function startJingworkModels(auth: JingworkDesktopAuth, networkMessage: () => string): Promise<{
   baseURL: string
   token: string
   dispose: () => Promise<void>
@@ -64,13 +65,15 @@ export async function startJingworkModels(auth: JingworkDesktopAuth): Promise<{
         }
       }
       response.end()
-    })().catch(() => {
+    })().catch((error: unknown) => {
       if (response.headersSent) {
         response.destroy()
         return
       }
       response.writeHead(502, { 'Content-Type': 'application/json' })
-      response.end(JSON.stringify({ error: { message: 'Enterprise model request failed. Check sign-in and model access.' } }))
+      const message = error instanceof JingworkNetworkError ? networkMessage()
+        : 'Enterprise model request failed. Check sign-in and model access.'
+      response.end(JSON.stringify({ error: { message } }))
     }).finally(() => { pending.delete(task) })
     pending.add(task)
   })

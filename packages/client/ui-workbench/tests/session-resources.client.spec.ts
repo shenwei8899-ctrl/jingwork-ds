@@ -38,7 +38,7 @@ async function fixture() {
     { id: 'authorized', name: 'Authorized knowledge', description: 'Account catalog' },
   ] } })
   const events = new Map<string, () => void>()
-  ctx.provide('remote', { skills: { list: skills }, workbenchConnectors: { listKnowledge: knowledge },
+  ctx.provide('remote', { skills: { list: skills }, workbenchConnectors: { enterpriseKnowledge: knowledge },
     $on: (name: string, callback: () => void) => { events.set(name, callback); return () => { events.delete(name) } },
   } as never)
   registerSessionResources(ctx)
@@ -60,7 +60,7 @@ it('shows every Agent’s catalog, localizes bundled metadata and inserts the in
   await ui.options({ sessionId: 'standard' as SessionId }, new AbortController().signal)
   expect(f.skills).toHaveBeenCalledWith({ sessionId: 'standard' }, expect.any(AbortSignal))
   const rows = await ui.options({ sessionId: f.sessionId }, new AbortController().signal)
-  expect(rows[0]).toMatchObject({ id: 'meeting-note-summarizer', label: 'jingworkMeetingNoteSummarizerName', group: { name: 'office' } })
+  expect(rows[0]).toMatchObject({ id: 'meeting-note-summarizer', label: 'meeting-note-summarizer', group: { name: 'other' } })
   expect(rows[1]).toMatchObject({ id: 'published-demo', detail: 'published-demo · Shared reference' })
   expect(f.skills).toHaveBeenCalledWith({ sessionId: f.sessionId }, expect.any(AbortSignal))
   if (rows[0] === undefined) throw new Error('Missing meeting Skill')
@@ -79,8 +79,8 @@ it('reads only managed MCP knowledge, retries failures without caching and refus
   await expect(ui.options({ sessionId: f.sessionId }, signal)).resolves.toEqual([
     { id: 'authorized', label: 'Authorized knowledge', detail: 'Account catalog' },
   ])
-  expect(f.knowledge).toHaveBeenCalledWith('https://aim.hnjing.com/linker/mcp-servers/know-kb-read', 'jingwork-knowledge', signal)
-  f.knowledge.mockResolvedValueOnce({ ok: true, value: { status: 'failed', bases: [] } })
+  expect(f.knowledge).toHaveBeenCalledWith(signal)
+  f.knowledge.mockResolvedValueOnce({ ok: false, error: { message: 'Unavailable' } })
   await expect(ui.options({ sessionId: f.sessionId }, signal)).rejects.toThrow('sessionKnowledgeFailed')
   await expect(ui.options({ sessionId: f.sessionId }, signal)).resolves.toHaveLength(1)
   const aborted = new AbortController(); aborted.abort()

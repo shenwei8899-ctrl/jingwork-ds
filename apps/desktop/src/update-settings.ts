@@ -3,7 +3,7 @@ import { DesktopSettingsFile, DesktopSettingsFileError } from './settings-file.t
 import { appendFileSync } from 'node:fs'
 import type { DesktopUpdateChannel } from './update-channel.ts'
 
-/** Invalid explicit channels suspend ordinary updates; only absence uses the package default. */
+/** Invalid explicit channels suspend ordinary updates; absence selects Stable. */
 export type DesktopUpdateSettingsResult =
   | { kind: 'ready'; channel: DesktopUpdateChannel }
   | { kind: 'error'; error: DesktopSettingsFileError }
@@ -15,9 +15,8 @@ export class DesktopUpdateSettings {
 
   /**
    * @param userData - Electron userData, independent of Host and DSH_HOME.
-   * @param packagedChannel - Default selected by the installer build input.
    */
-  constructor(userData: string, private readonly packagedChannel: DesktopUpdateChannel) {
+  constructor(userData: string) {
     this.file = new DesktopSettingsFile(userData)
     this.path = this.file.path
   }
@@ -26,10 +25,10 @@ export class DesktopUpdateSettings {
   async load(): Promise<DesktopUpdateSettingsResult> {
     const result = await this.file.read()
     if (result.kind === 'error') return result
-    if (result.kind === 'missing') return { kind: 'ready', channel: this.packagedChannel }
+    if (result.kind === 'missing') return { kind: 'ready', channel: 'stable' }
     const channel = result.fields.channel
     if (channel.kind === 'invalid') return { kind: 'error', error: channel.error }
-    return { kind: 'ready', channel: channel.kind === 'valid' ? channel.value : this.packagedChannel }
+    return { kind: 'ready', channel: channel.kind === 'valid' ? channel.value : 'stable' }
   }
 
   /**

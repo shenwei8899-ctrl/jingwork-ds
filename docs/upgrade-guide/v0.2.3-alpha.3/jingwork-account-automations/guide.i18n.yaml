@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.3/jingwork-account-automations/guide.md
+/:
+  en: a997cc37956a027a
+  zh: 231e4d880ff11057
+/jingwork-account-automations:
+  en: a10b0cc246db33ee
+  zh: 44aff05449019cbd
+/jingwork-account-automations/change:
+  en: ef9d30e00da76b91
+  zh: 07bba98b9f048197
+/jingwork-account-automations/migration:
+  en: 7fdfd7d20cbf65de
+  zh: fb881dc8b4739695

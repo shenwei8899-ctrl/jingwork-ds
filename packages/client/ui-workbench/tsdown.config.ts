@@ -10,8 +10,6 @@ const bundle = clientBundle(import.meta.dirname, ['lib/types/index.js'])
 export default async (options: Parameters<typeof bundle>[0]): Promise<UserConfig[]> => {
   const configs = bundle(options)
   if (!configs.some(config => config.platform === 'node')) return configs
-  const { readJingworkSkillCatalog } = await import('./build/jingwork-skills.ts')
-  const jingworkSkills = await readJingworkSkillCatalog(join(import.meta.dirname, 'src/client/assets/jingwork-skills'))
   return configs.flatMap(config =>
   config.platform === 'browser' ? {
     ...config,
@@ -27,9 +25,9 @@ export default async (options: Parameters<typeof bundle>[0]): Promise<UserConfig
       )),
     },
   } : config.platform === 'node' ? [
-    { ...config, define: { ...config.define, __DSH_JINGWORK_SKILLS__: JSON.stringify(jingworkSkills) } },
+    config,
     ...['lib/types/connector.js', 'lib/types/custom-connector.js', 'lib/types/mcp-knowledge.js'].map(entry => ({
-      ...config, entry: [entry], define: { ...config.define, __DSH_JINGWORK_SKILLS__: JSON.stringify(jingworkSkills) },
+      ...config, entry: [entry],
     })),
   ] : config,
   )

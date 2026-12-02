@@ -1,12 +1,18 @@
 /** Typed shell copy for every shipped language owned by the Electron shell. */
 
 export const en = {
+  legacyAutomationTitle: 'Restore previous automations',
+  legacyAutomationDetail: 'Found {count} tasks in ~/.jingwork. Do these tasks and the conversation history belong to {account} at {origin}? Close other JingWork instances before restoring. Tasks will be paused. Original data will be kept.',
+  legacyAutomationRestore: 'Restore paused tasks',
+  legacyAutomationFailed: 'Recovery stopped. Close other JingWork instances and retry. Original data and recovery snapshots are retained. If this persists, contact support to check conflicting or invalid files.',
+
   jingworkLoginTitle: 'Sign in to 小竞同学',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学, your work companion',
   jingworkLoginBrowserHint: 'Complete enterprise sign-in in your browser, then return to 小竞同学.',
   jingworkLoginBrowser: 'Open browser',
   jingworkLoginFailed: 'Could not complete 小竞同学 sign-in. Check the backend connection and retry.',
+  jingworkNetworkRequired: 'Cannot connect to the enterprise service. Connect to the Jingwang JW-Group intranet and retry.',
   jingworkLoginRetry: 'Retry',
   cliCommandMenu: 'Manage {command} command…',
   cliCommandTitle: 'Manage {command} command',
@@ -204,12 +210,18 @@ export const en = {
 export type DesktopMessages = { readonly [Key in keyof typeof en]: string }
 
 export const zh = {
+  legacyAutomationTitle: '恢复旧定时任务',
+  legacyAutomationDetail: '在 ~/.jingwork 中发现 {count} 条任务。这些任务和会话历史是否属于 {origin} 的账号 {account}？恢复前请关闭其他小竞同学实例。恢复后任务保持暂停，原数据保留。',
+  legacyAutomationRestore: '恢复并暂停任务',
+  legacyAutomationFailed: '恢复已停止。请关闭其他小竞同学实例后重试，原数据和恢复快照均已保留。如仍失败，请联系支持检查文件冲突或数据异常。',
+
   jingworkLoginTitle: '登录 小竞同学',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学，你的工作好搭子',
   jingworkLoginBrowserHint: '在浏览器中完成认证后，将自动进入工作空间',
   jingworkLoginBrowser: '企业统一登录',
   jingworkLoginFailed: '未能完成 小竞同学 登录，请检查后台连接后重试',
+  jingworkNetworkRequired: '无法连接企业服务，请连接竞网内网 JW-Group 网络环境后重试',
   jingworkLoginRetry: '重试',
   cliCommandMenu: '管理 {command} 命令…',
   cliCommandTitle: '管理 {command} 命令',
@@ -405,12 +417,18 @@ export const zh = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  legacyAutomationTitle: '以前の自動化を復元',
+  legacyAutomationDetail: '~/.jingwork に {count} 件のタスクがあります。タスクと会話履歴は {origin} の {account} に属しますか？他の JingWork を終了してください。タスクは一時停止で復元され、元のデータは保持されます。',
+  legacyAutomationRestore: '一時停止で復元',
+  legacyAutomationFailed: '復元を停止しました。他の JingWork を終了して再試行してください。元のデータとスナップショットは保持されています。解決しない場合はサポートにお問い合わせください。',
+
   jingworkLoginTitle: '小竞同学 にログイン',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学、あなたの仕事のパートナー',
   jingworkLoginBrowserHint: 'ブラウザーで企業ログインを完了してから 小竞同学 に戻ってください。',
   jingworkLoginBrowser: 'ブラウザーを開く',
   jingworkLoginFailed: '小竞同学 にログインできませんでした。接続を確認して再試行してください。',
+  jingworkNetworkRequired: '企業サービスに接続できません。競網の社内ネットワーク JW-Group に接続して再試行してください。',
   jingworkLoginRetry: '再試行',
   cliCommandMenu: '{command} コマンドを管理…',
   cliCommandTitle: '{command} コマンドを管理',
@@ -606,12 +624,18 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  legacyAutomationTitle: 'Restaurar automatizaciones anteriores',
+  legacyAutomationDetail: 'Se encontraron {count} tareas en ~/.jingwork. ¿Pertenecen las tareas y el historial a {account} en {origin}? Cierre otras instancias de JingWork. Las tareas se restaurarán en pausa y se conservarán los datos originales.',
+  legacyAutomationRestore: 'Restaurar en pausa',
+  legacyAutomationFailed: 'La recuperación se detuvo. Cierre otras instancias de JingWork y reintente. Los originales y las copias se conservan. Si persiste, contacte con soporte.',
+
   jingworkLoginTitle: 'Iniciar sesión en 小竞同学',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学, tu compañero de trabajo',
   jingworkLoginBrowserHint: 'Completa el inicio de sesión empresarial en el navegador y vuelve a 小竞同学.',
   jingworkLoginBrowser: 'Abrir navegador',
   jingworkLoginFailed: 'No se pudo iniciar sesión en 小竞同学. Comprueba la conexión y vuelve a intentarlo.',
+  jingworkNetworkRequired: 'No se puede conectar al servicio. Conéctate a la intranet JW-Group de Jingwang y reinténtalo.',
   jingworkLoginRetry: 'Reintentar',
   cliCommandMenu: 'Administrar el comando {command}…',
   cliCommandTitle: 'Administrar el comando {command}',
@@ -807,12 +831,18 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  legacyAutomationTitle: 'Restaurer les automatisations',
+  legacyAutomationDetail: '{count} tâches trouvées dans ~/.jingwork. Ces tâches et conversations appartiennent-elles à {account} sur {origin} ? Fermez les autres instances de JingWork. Les tâches seront suspendues et les données originales conservées.',
+  legacyAutomationRestore: 'Restaurer en pause',
+  legacyAutomationFailed: 'Récupération arrêtée. Fermez les autres instances de JingWork et réessayez. Les originaux et les copies sont conservés. Si le problème persiste, contactez le support.',
+
   jingworkLoginTitle: 'Connexion à 小竞同学',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学, votre partenaire de travail',
   jingworkLoginBrowserHint: 'Connectez-vous à votre entreprise dans le navigateur, puis revenez à 小竞同学.',
   jingworkLoginBrowser: 'Ouvrir le navigateur',
   jingworkLoginFailed: 'La connexion à 小竞同学 a échoué. Vérifiez la connexion puis réessayez.',
+  jingworkNetworkRequired: 'Connexion au service impossible. Connectez-vous à l’intranet JW-Group de Jingwang puis réessayez.',
   jingworkLoginRetry: 'Réessayer',
   cliCommandMenu: 'Gérer la commande {command}…',
   cliCommandTitle: 'Gérer la commande {command}',
@@ -1008,12 +1038,18 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  legacyAutomationTitle: 'Frühere Automatisierungen wiederherstellen',
+  legacyAutomationDetail: '{count} Aufgaben in ~/.jingwork gefunden. Gehören diese Aufgaben und Gespräche zu {account} auf {origin}? Schließen Sie andere JingWork-Instanzen. Aufgaben werden pausiert wiederhergestellt; Originaldaten bleiben erhalten.',
+  legacyAutomationRestore: 'Pausiert wiederherstellen',
+  legacyAutomationFailed: 'Wiederherstellung gestoppt. Schließen Sie andere JingWork-Instanzen und versuchen Sie es erneut. Originale und Kopien bleiben erhalten. Bei weiteren Fehlern wenden Sie sich an den Support.',
+
   jingworkLoginTitle: 'Bei 小竞同学 anmelden',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学, Ihr Partner bei der Arbeit',
   jingworkLoginBrowserHint: 'Melden Sie sich im Browser bei Ihrem Unternehmen an und kehren Sie zu 小竞同学 zurück.',
   jingworkLoginBrowser: 'Browser öffnen',
   jingworkLoginFailed: 'Die Anmeldung bei 小竞同学 ist fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+  jingworkNetworkRequired: 'Keine Verbindung zum Dienst. Verbinden Sie sich mit dem Jingwang-Intranet JW-Group und versuchen Sie es erneut.',
   jingworkLoginRetry: 'Erneut versuchen',
   cliCommandMenu: '{command}-Befehl verwalten…',
   cliCommandTitle: '{command}-Befehl verwalten',
@@ -1209,12 +1245,18 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  legacyAutomationTitle: 'Восстановить автоматизации',
+  legacyAutomationDetail: 'В ~/.jingwork найдено задач: {count}. Эти задачи и история чатов принадлежат {account} на {origin}? Закройте другие экземпляры JingWork. Задачи будут приостановлены, исходные данные сохранятся.',
+  legacyAutomationRestore: 'Восстановить с паузой',
+  legacyAutomationFailed: 'Восстановление остановлено. Закройте другие экземпляры JingWork и повторите попытку. Исходные данные и копии сохранены. Если ошибка повторяется, обратитесь в поддержку.',
+
   jingworkLoginTitle: 'Вход в 小竞同学',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学 — ваш помощник в работе',
   jingworkLoginBrowserHint: 'Выполните корпоративный вход в браузере и вернитесь в 小竞同学.',
   jingworkLoginBrowser: 'Открыть браузер',
   jingworkLoginFailed: 'Не удалось войти в 小竞同学. Проверьте подключение и повторите попытку.',
+  jingworkNetworkRequired: 'Не удалось подключиться к сервису. Подключитесь к внутренней сети Jingwang JW-Group и повторите попытку.',
   jingworkLoginRetry: 'Повторить',
   cliCommandMenu: 'Управление командой {command}…',
   cliCommandTitle: 'Управление командой {command}',
@@ -1410,12 +1452,18 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  legacyAutomationTitle: 'Restaurar automações anteriores',
+  legacyAutomationDetail: 'Encontradas {count} tarefas em ~/.jingwork. As tarefas e conversas pertencem a {account} em {origin}? Feche outras instâncias do JingWork. As tarefas serão pausadas e os dados originais preservados.',
+  legacyAutomationRestore: 'Restaurar pausadas',
+  legacyAutomationFailed: 'Recuperação interrompida. Feche outras instâncias do JingWork e tente novamente. Os originais e as cópias foram preservados. Se persistir, contate o suporte.',
+
   jingworkLoginTitle: 'Entrar no 小竞同学',
   jingworkBrand: '小竞同学',
   jingworkWelcomeTitle: '小竞同学, o seu parceiro de trabalho',
   jingworkLoginBrowserHint: 'Conclua o início de sessão empresarial no navegador e volte ao 小竞同学.',
   jingworkLoginBrowser: 'Abrir navegador',
   jingworkLoginFailed: 'Não foi possível entrar no 小竞同学. Verifique a ligação e tente novamente.',
+  jingworkNetworkRequired: 'Não foi possível ligar ao serviço. Ligue-se à intranet JW-Group da Jingwang e tente novamente.',
   jingworkLoginRetry: 'Tentar novamente',
   cliCommandMenu: 'Gerenciar comando {command}…',
   cliCommandTitle: 'Gerenciar comando {command}',

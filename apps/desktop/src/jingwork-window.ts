@@ -3,7 +3,25 @@ import { app, BrowserWindow, dialog, shell } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DesktopLocale } from './locale.ts'
-import { JingworkLoginRefused, type JingworkDesktopAuth, type JingworkLoginAttempt } from './jingwork-auth.ts'
+import { JingworkNetworkError, JingworkLoginRefused, type JingworkDesktopAuth, type JingworkLoginAttempt } from './jingwork-auth.ts'
+
+/** Restore the account before startup, offering a network retry without deleting cached credentials.
+ * @param locale Localized network guidance and retry actions.
+ * @param auth Native account credential owner.
+ * @returns True when restored, false when sign-in is needed, or null when the user cancels startup.
+ */
+export async function restoreJingworkAccount(locale: DesktopLocale, auth: JingworkDesktopAuth): Promise<boolean | null> {
+  for (;;) {
+    try { return await auth.restore() } catch (error) {
+      if (!(error instanceof JingworkNetworkError)) throw error
+      const result = await dialog.showMessageBox({
+        type: 'error', title: locale.messages.jingworkLoginTitle, message: locale.messages.jingworkNetworkRequired,
+        buttons: [locale.messages.jingworkLoginRetry, locale.messages.cancel], cancelId: 1,
+      })
+      if (result.response !== 0) return null
+    }
+  }
+}
 
 /** Open Jingwork and enter Harness after native token exchange and encrypted persistence.
  * @param locale Shell-owned copy for native connection errors.
@@ -106,7 +124,7 @@ export function openJingworkWelcome(
       if (cancelled()) return
       const result = await dialog.showMessageBox(window, {
         type: 'error', title: locale.messages.jingworkLoginTitle,
-        message: locale.messages.jingworkLoginFailed,
+        message: error instanceof JingworkNetworkError ? locale.messages.jingworkNetworkRequired : locale.messages.jingworkLoginFailed,
         buttons: [locale.messages.jingworkLoginRetry, locale.messages.cancel], cancelId: 1,
       })
       if (cancelled()) return
